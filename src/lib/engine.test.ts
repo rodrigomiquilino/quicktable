@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { detectarSeparadorDecimal, parseNumero } from './normalize'
-import { detectarLinhaCabecalho, inferirEstrutura, mappingDosPapeis, papeisDoMapping } from './inference'
+import { detectarLinhaCabecalho, ehSomavel, inferirEstrutura, mappingDosPapeis, papeisDoMapping } from './inference'
 import { adaptarLinhas, separarLoteValidade } from './adapt'
 import { assinaturaCabecalho } from './mappingStore'
 import { consolidar, filtrarRegistros } from './consolidate'
@@ -251,5 +251,20 @@ describe('exatidão dos dados', () => {
   })
   it('a assinatura salva não depende da ordem das colunas', () => {
     expect(assinaturaCabecalho(['A', 'B', 'C'])).toBe(assinaturaCabecalho(['C', 'a', 'B']))
+  })
+})
+
+describe('totais secundários', () => {
+  it.each([
+    ['Valor Unitário', false],
+    ['Preço', false],
+    ['Custo médio', false],
+    ['% atendido', false],
+    ['CMM', false],
+    ['Valor Total', true],
+    ['Solicitado', true],
+    ['Estoque', true],
+  ])('%s somável? %s', (c, esperado) => {
+    expect(ehSomavel(c)).toBe(esperado)
   })
 })
