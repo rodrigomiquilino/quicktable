@@ -1,3 +1,4 @@
+import { useTema } from '@/hooks/useTema'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   getCoreRowModel,
@@ -9,7 +10,7 @@ import {
   type ExpandedState,
   type SortingState,
 } from '@tanstack/react-table'
-import { AlertTriangle, CheckCircle2, FileSpreadsheet, ShieldCheck, Trash2, FileText, Loader2, Search, Sheet, Upload, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Moon, Sun, FileSpreadsheet, ShieldCheck, Trash2, FileText, Loader2, Search, Sheet, Upload, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -47,6 +48,7 @@ export default function HomePage() {
   const [expanded, setExpanded] = useState<ExpandedState>({})
   const inputRef = useRef<HTMLInputElement>(null)
   const [salvos, setSalvos] = useState(contarMappingsSalvos)
+  const { tema, alternar: alternarTema } = useTema()
 
   /* ---------------- importação ---------------- */
 
@@ -242,6 +244,15 @@ export default function HomePage() {
                 <Trash2 /> Apagar ajustes salvos ({salvos})
               </Button>
             )}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={alternarTema}
+              aria-label={tema === 'escuro' ? 'Usar tema claro' : 'Usar tema escuro'}
+              title={tema === 'escuro' ? 'Tema claro' : 'Tema escuro'}
+            >
+              {tema === 'escuro' ? <Sun /> : <Moon />}
+            </Button>
           </div>
         </div>
       </header>
