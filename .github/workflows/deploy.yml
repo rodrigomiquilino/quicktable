@@ -32,7 +32,7 @@ jobs:
           node -e "const v=JSON.parse(require('fs').readFileSync('node_modules/xlsx/package.json','utf8')).version; console.log('xlsx', v); if (v !== '0.20.3') process.exit(1)"
       - run: npm test
       - run: npm run build
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
