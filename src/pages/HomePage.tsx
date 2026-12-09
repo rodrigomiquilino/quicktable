@@ -1,4 +1,5 @@
 import { forwardRef, type ComponentProps, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTema } from '@/hooks/useTema'
 import {
   getCoreRowModel,
   getExpandedRowModel,
@@ -9,7 +10,7 @@ import {
   type ExpandedState,
   type SortingState,
 } from '@tanstack/react-table'
-import { AlertTriangle, CheckCircle2, Columns3, Download, Filter, Layers, Plus, QrCode, FileSpreadsheet, ShieldCheck, Trash2, FileText, Loader2, Search, Sheet, Upload, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Columns3, Download, Filter, Layers, Moon, Plus, QrCode, Sun, FileSpreadsheet, ShieldCheck, Trash2, FileText, Loader2, Search, Sheet, Upload, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
@@ -54,6 +55,7 @@ export default function HomePage() {
   const inputRef = useRef<HTMLInputElement>(null)
   const celular = useCelular()
   const [salvos, setSalvos] = useState(contarMappingsSalvos)
+  const { tema, alternar: alternarTema } = useTema()
 
   /* ---------------- importação ---------------- */
 
@@ -342,6 +344,15 @@ export default function HomePage() {
                 {carregando ? <Loader2 className="animate-spin" /> : <Plus />} {!celular && 'Adicionar arquivos'}
               </Button>
             )}
+            <Button
+              variant="ghost"
+              size={celular ? 'icon' : 'icon-sm'}
+              onClick={alternarTema}
+              aria-label={tema === 'escuro' ? 'Usar tema claro' : 'Usar tema escuro'}
+              title={tema === 'escuro' ? 'Tema claro' : 'Tema escuro'}
+            >
+              {tema === 'escuro' ? <Sun /> : <Moon />}
+            </Button>
           </div>
         </div>
       </header>

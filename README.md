@@ -93,7 +93,7 @@ Na tela inicial há dois relatórios de exemplo para testar sem precisar de arqu
 ## Próximos passos
 
 - [x] Unificar dimensões equivalentes entre arquivos diferentes ("Unidade" e "Unidade de Saúde")
-- [ ] Modo escuro
+- [x] Modo escuro
 - [x] Experiência de app no celular (PWA instalável e offline)
 - [ ] Gráfico de consumo por período
 - [ ] Alerta de estoque mínimo cruzando com relatório de saldo
