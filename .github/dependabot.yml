@@ -1,0 +1,10 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    ignore:
+      - dependency-name: xlsx # atualizado pelo workflow a partir do CDN oficial do SheetJS
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
