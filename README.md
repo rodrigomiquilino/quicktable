@@ -1,74 +1,97 @@
 # quickTable
 
-Consolidação dinâmica e adaptativa de relatórios de saída/consumo de medicamentos e estoque (`.xlsx`, `.xls`, `.csv`), 100% no navegador, publicada no GitHub Pages. Exporta a visão atual em `.xlsx`/`.csv` e gera um QR Code que abre o download direto no celular.
+**Consolide relatórios de saída de medicamentos e estoque em segundos, direto no navegador, sem mandar nenhum dado para lugar nenhum.**
 
-## Privacidade e segurança
+🔗 **[Abrir o app](https://rodrigomiquilino.github.io/quicktable/)** · roda 100% no navegador · sem login · sem servidor
 
-Pensado para relatórios com dados sensíveis, usados de forma anônima:
+![Visão agrupada com as saídas que compõem cada total](docs/visao-agrupada.png)
 
-- **Nada sai do navegador.** Não há servidor, login, cookies, analytics nem fontes/scripts de terceiros. O build publicado tem uma Content Security Policy com `connect-src 'self'`, que faz o próprio navegador bloquear qualquer envio para outro endereço, mesmo que uma dependência tente.
-- **O GitHub Pages não recebe os dados do QR Code.** Eles ficam depois do `#` do link, e essa parte nunca é enviada ao servidor. Ao abrir no celular, a página lê os dados, inicia o download e apaga os dados da barra de endereço. `no-referrer` impede que o endereço vaze para outros sites.
-- **Nada fica guardado.** As planilhas só existem na memória da aba. O único dado persistido é o ajuste de colunas, quando você marca “Lembrar”, e mesmo assim só com nomes de colunas, nunca valores. O botão “Apagar ajustes salvos” no topo limpa tudo.
-- **Leitor de planilhas isolado.** Os arquivos são lidos num Web Worker descartado logo depois, com tempo limite de 60 s e máximo de 100 MB. Se um arquivo malicioso explorar alguma falha do leitor, o efeito fica preso no worker. O deploy usa o SheetJS 0.20.3, que corrige as falhas conhecidas da 0.18.5.
-- **Exemplos fictícios.** `public/exemplos/` foi gerado por script, com produtos genéricos, “Unidade A/B/C” e “usuario01…03”. Nenhum dado real faz parte do repositório.
+## Por que eu fiz isso
 
-## Exatidão dos dados
+Quem trabalha com farmácia e almoxarifado na saúde pública conhece a rotina: todo mês chega um relatório de saídas do sistema, cada unidade exporta de um jeito, a planilha vem com três linhas de título antes do cabeçalho, as colunas mudam de nome de uma versão para outra ("Qtd", "Qtde Saída", "Dispensado"…) e no fim alguém passa a tarde montando tabela dinâmica para responder uma pergunta simples: *quanto saiu de cada medicamento?*
 
-- Quando o relatório traz uma linha de total (“Total”, “Total geral”, “Subtotal”…), o app compara com a soma calculada e mostra **total confere** ou um aviso de divergência.
-- Linhas com produto mas com quantidade vazia ou ilegível não somem em silêncio: elas entram como 0 e geram um aviso com a contagem.
-- Os testes garantem que a soma agrupada é igual à soma detalhada em qualquer combinação de dimensões, e que um produto chamado “TOTAL…” com a linha completa não é confundido com um rodapé.
+Eu queria uma ferramenta que:
 
-## Como rodar
+- **entendesse a planilha sozinha**, mesmo quando o formato muda;
+- **somasse do jeito que eu precisasse** (por medicamento, por unidade, por setor, por lote…) e mostrasse de onde veio cada número;
+- **fosse segura para dados sensíveis**, sem instalar nada e sem subir arquivo para nenhum servidor;
+- e me deixasse **levar o resultado para o celular** sem cabo, e-mail ou WhatsApp.
+
+O quickTable é isso.
+
+## O que ele faz
+
+**📥 Importa e entende a planilha.** Aceita `.xlsx`, `.xls` e `.csv`, inclusive CSV com `;` exportado pelo Excel em português e arquivo em Windows-1252. Ele encontra a linha de cabeçalho real, ignorando títulos, metadados, linhas em branco e o "Total geral" do rodapé, e descobre sozinho qual coluna é código, medicamento, quantidade, lote, validade e quais são dimensões (setor, unidade, usuário…).
+
+**🧮 Consolida de forma dinâmica.** É só marcar por quais colunas agrupar. A tabela soma as quantidades, conta os movimentos, lista os lotes e mostra a próxima validade. Cada linha expande e mostra as saídas individuais que formam aquele total. Dá para importar vários arquivos de uma vez e consolidar tudo junto.
+
+**✅ Confere os números.** Quando o relatório traz uma linha de total, o app compara com a soma que ele mesmo calculou e mostra **total confere**, ou avisa se algo não bate. Quantidades ilegíveis não somem em silêncio: elas geram aviso.
+
+**🛠️ Deixa você corrigir.** Se o relatório vier com uma coluna que ele não reconhece, o botão *Ajustar colunas* mostra o que foi detectado, com exemplos de cada coluna, e deixa trocar o papel de qualquer uma. Esse ajuste pode ficar lembrado para o próximo relatório com o mesmo cabeçalho.
+
+**📤 Exporta em .xlsx ou .csv**, respeitando o filtro, a busca e a ordenação que estão na tela.
+
+**📱 Manda para o celular por QR Code.** Os dados vão compactados dentro do próprio link. Ao escanear, o celular abre a página e o download começa sozinho.
+
+<p align="center"><img src="docs/qrcode.png" width="420" alt="QR Code para baixar no celular" /> <img src="docs/celular.png" width="220" alt="Página de download no celular" /></p>
+
+## Privacidade em primeiro lugar
+
+Relatórios de dispensação têm informação sensível. Por isso, desde o início, eu tomei algumas decisões:
+
+- **Nada sai do navegador.** Não existe backend, login, cookie, analytics nem script de terceiros. O site publicado tem uma *Content Security Policy* (`connect-src 'self'`), então o próprio navegador bloqueia qualquer tentativa de enviar dados para fora, até mesmo uma vinda de uma dependência.
+- **O QR Code não passa pelo servidor.** Os dados ficam depois do `#` do link, e essa parte nunca é enviada ao GitHub Pages. Depois de lidos no celular, eles são apagados da barra de endereço.
+- **Nada fica guardado.** As planilhas só existem na memória da aba. O único dado salvo é o ajuste de colunas, quando você pede, e mesmo assim só com nomes de colunas, nunca valores. Um botão apaga tudo.
+- **O leitor de planilhas roda isolado** num Web Worker descartável, com tempo limite e limite de tamanho.
+- **Os exemplos do repositório são fictícios**, gerados por script.
+
+## Como foi construído
+
+| | |
+| --- | --- |
+| Interface | React 19, TypeScript, Tailwind CSS v4, componentes shadcn/ui (Radix) |
+| Tabela | TanStack Table v8: ordenação, busca, paginação e linhas expansíveis |
+| Planilhas | SheetJS, lendo num Web Worker |
+| QR Code | `qrcode.react` + `lz-string` |
+| Testes | Vitest: 41 testes cobrindo inferência, números pt-BR, consolidação, CSV e QR Code |
+| Deploy | GitHub Actions → GitHub Pages, com roteamento por hash (`#/export`) |
+
+Algumas partes de que eu gosto:
+
+- **O motor de inferência** (`src/lib/inference.ts`) pontua as primeiras 30 linhas para achar o cabeçalho e combina um dicionário de sinônimos com uma amostragem dos valores para decidir o papel de cada coluna. Quando há várias colunas numéricas, ele prioriza *Dispensado › Saída › Consumo › Quantidade* e penaliza *Estoque, Saldo, Valor, Solicitado*, que viram totais secundários.
+- **Números brasileiros.** O app detecta por arquivo se `1.234` significa mil duzentos e trinta e quatro ou um vírgula dois três quatro.
+- **Lote e validade juntos.** Ele separa formatos como `AB123 - 31/12/2026`, `AB123 / 12/2026` e `Lote: X Val: Y`.
+- **A soma agrupada sempre bate com a detalhada**, e isso é garantido por teste em várias combinações de agrupamento.
+
+```
+src/
+├── lib/            # motor: parse, inferência, adaptação, consolidação, exportação, QR
+├── workers/        # leitura de planilhas isolada
+├── components/     # tabela, diálogos e controles (shadcn/ui)
+└── pages/          # app principal e a rota #/export aberta pelo celular
+```
+
+## Rodando localmente
 
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # testes do motor de inferência/consolidação/QR
-npm run build      # gera dist/
+npm test           # testes
+npm run build      # versão de produção em dist/
 ```
 
-## Deploy no GitHub Pages
+Na tela inicial há dois relatórios de exemplo para testar sem precisar de arquivo próprio:
 
-1. Envie o projeto para um repositório no GitHub (branch `main`).
-2. Em **Settings → Pages → Build and deployment**, escolha **Source: GitHub Actions**.
-3. O workflow `.github/workflows/deploy.yml` testa, compila e publica a cada push.
+- um `.xlsx` com título, `Lote - Validade` numa coluna só e total no rodapé;
+- um `.csv` com `;`, em Windows-1252, com números `1.200` e colunas renomeadas.
 
-O `base` do Vite é relativo (`./`) e o roteamento é por hash (`#/export`), então funciona em `https://<usuario>.github.io/<qualquer-repo>/` sem configuração e sem 404 no refresh ou ao abrir pelo QR Code.
+## Próximos passos
 
-## Como funciona
+- [ ] Unificar dimensões equivalentes entre arquivos diferentes ("Unidade" e "Unidade de Saúde")
+- [ ] Modo escuro
+- [ ] Gráfico de consumo por período
+- [ ] Alerta de estoque mínimo cruzando com relatório de saldo
 
-| Etapa | Arquivo |
-| --- | --- |
-| Leitura (Web Worker, encoding UTF-8/Windows-1252, separador `;` `,` tab `\|`) | `src/lib/parse.ts`, `src/workers/parse.worker.ts` |
-| Inferência do cabeçalho e dos papéis das colunas (sinônimos + amostragem) | `src/lib/inference.ts` |
-| Adaptação para `RegistroAdaptado` (lote/validade combinados, números `1.234,56`) | `src/lib/adapt.ts` |
-| Consolidação em `LinhaAgrupadaDinamica` com `subRows` | `src/lib/consolidate.ts` |
-| Mapeamento manual lembrado por assinatura de cabeçalho (localStorage) | `src/lib/mappingStore.ts` |
-| Exportação `.xlsx` / `.csv` (UTF-8 com BOM, `;`, decimal `,`) | `src/lib/exporters.ts` |
-| QR Code (lz-string, limites de tamanho, rota `#/export`) | `src/lib/qr.ts`, `src/components/QrDialog.tsx`, `src/pages/ExportPage.tsx` |
-| Tabela TanStack + shadcn/ui | `src/components/columns.tsx`, `src/components/DataTable.tsx` |
+---
 
-### Inferência
-
-- **Cabeçalho:** pontua as 30 primeiras linhas (quantidade de textos, sinônimos conhecidos, linhas de dados abaixo) e ignora títulos, metadados, linhas em branco e totais.
-- **Quantidade:** entre as colunas numéricas, prioriza `Dispensado` › `Saída` › `Consumo` › `Quantidade`, penalizando `Estoque`, `Saldo`, `Valor`, `Solicitado`… (que viram totais secundários).
-- **Lote/Validade:** lê colunas separadas ou separa `LOTE - 31/12/2026`, `LOTE / 12/2026`, `Lote: X Val: Y`.
-- **Dimensões:** sinônimos (`Setor`, `Unidade de Saúde`, `Farmácia`, `Apresentação`, `Tipo`, `Usuário`…) ou colunas de texto de baixa cardinalidade.
-- Linhas de total/rodapé e cabeçalhos repetidos (quebra de página) são descartados e contados em “Linhas ignoradas”.
-
-Se algo sair errado, **Ajustar colunas** permite trocar a linha do cabeçalho e o papel de cada coluna. Marcando “Lembrar”, o ajuste é reaplicado automaticamente em relatórios com o mesmo cabeçalho.
-
-## Exemplos
-
-`public/exemplos/` tem dois relatórios fictícios (gerados por `npm run exemplos`) usados no botão “teste com um exemplo” e nos testes:
-
-- `saidas-farmacia-nov.xlsx`: título e metadados acima do cabeçalho, `Lote - Validade` combinado, total geral no rodapé.
-- `consumo-almoxarifado-dez.csv`: Windows-1252, separador `;`, números `1.200` / `0,95`, colunas renomeadas e reordenadas.
-
-## Observação sobre o SheetJS
-
-O pacote `xlsx` do registro npm parou na versão 0.18.5 (com avisos de segurança conhecidos). A versão mantida é distribuída pelo CDN do SheetJS. Para atualizar:
-
-```bash
-npm install https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
-```
+Feito por [Rodrigo Miquilino](https://github.com/rodrigomiquilino). Sugestões e issues são bem-vindas.
