@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { detectarSeparadorDecimal, parseNumero } from './normalize'
-import { canonicoDimensao, detectarLinhaCabecalho, inferirEstrutura, mappingDosPapeis, papeisDoMapping } from './inference'
+import { canonicoDimensao, detectarLinhaCabecalho, ehSomavel, inferirEstrutura, mappingDosPapeis, papeisDoMapping } from './inference'
 import { adaptarLinhas, separarLoteValidade } from './adapt'
 import { assinaturaCabecalho } from './mappingStore'
 import { consolidar, filtrarRegistros } from './consolidate'
@@ -270,5 +270,20 @@ describe('dimensões equivalentes entre arquivos', () => {
     const g = consolidar(regs, ['Unidade de Saúde'])
     expect(g.map((x) => x.valoresAgrupamento['Unidade de Saúde']).sort()).toEqual(['Unidade A', 'Unidade B', 'Unidade C'])
     expect(g.reduce((s, x) => s + x.totalMovimentos, 0)).toBe(100)
+  })
+})
+
+describe('totais secundários', () => {
+  it.each([
+    ['Valor Unitário', false],
+    ['Preço', false],
+    ['Custo médio', false],
+    ['% atendido', false],
+    ['CMM', false],
+    ['Valor Total', true],
+    ['Solicitado', true],
+    ['Estoque', true],
+  ])('%s somável? %s', (c, esperado) => {
+    expect(ehSomavel(c)).toBe(esperado)
   })
 })
