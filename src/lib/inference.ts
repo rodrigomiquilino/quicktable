@@ -409,4 +409,14 @@ export function mappingDosPapeis(cabecalhos: string[], papeis: Record<string, Pa
   return m
 }
 
+/**
+ * Colunas numéricas que não fazem sentido somar: preço/valor unitário, médias, percentuais,
+ * idade, dias… Elas continuam nos dados, só não viram "Σ" nos totais secundários.
+ */
+const NAO_SOMAVEL = /\b(unit|unitario|unid|preco|media|medio|percentual|perc|idade|dias|ano|mes|cmm|minimo|maximo)\b|%/
+
+export function ehSomavel(cabecalho: string): boolean {
+  return !NAO_SOMAVEL.test(normalizarTexto(cabecalho)) && !cabecalho.includes('%')
+}
+
 export { RE_LOTE_VALIDADE }

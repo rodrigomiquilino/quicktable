@@ -21,6 +21,7 @@ import { AgruparPor, FiltrosAtivos, FiltrosDimensoes } from '@/components/Contro
 import { DataTable } from '@/components/DataTable'
 import { MappingDialog } from '@/components/MappingDialog'
 import { QrDialog } from '@/components/QrDialog'
+import { ehSomavel } from '@/lib/inference'
 import { consolidar, filtrarRegistros, type FiltrosDimensao } from '@/lib/consolidate'
 import { baixar, montarExportacao, nomeArquivoExportacao } from '@/lib/exporters'
 import { lerArquivo, montarFonte, reaplicarMapping, redetectarComCabecalho } from '@/lib/importar'
@@ -110,7 +111,7 @@ export default function HomePage() {
     for (const f of fontes) {
       const m = f.estrutura.mapping
       const usadas = new Set([m.codigo, m.nome, m.quantidade, m.lote, m.validade, m.loteValidade, ...m.dimensoesAgrupaveis])
-      f.estrutura.numericas.filter((c) => !usadas.has(c)).forEach((c) => s.add(c))
+      f.estrutura.numericas.filter((c) => !usadas.has(c) && ehSomavel(c)).forEach((c) => s.add(c))
     }
     return [...s]
   }, [fontes])
