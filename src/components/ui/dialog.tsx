@@ -22,7 +22,11 @@ function DialogContent({ className, children, ...props }: React.ComponentProps<t
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          'bg-background fixed top-[50%] left-[50%] z-50 grid max-h-[90vh] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto rounded-lg border p-6 shadow-lg sm:max-w-lg',
+          'bg-background fixed left-[50%] z-50 grid w-full translate-x-[-50%] gap-4 overflow-x-hidden overflow-y-auto border p-6 shadow-lg [&>*]:min-w-0',
+          // celular: folha que sobe de baixo, ocupando a largura toda (estilo app nativo)
+          'bottom-0 max-h-[92svh] max-w-full rounded-t-2xl pb-[calc(1.5rem+env(safe-area-inset-bottom))]',
+          // a partir de sm: diálogo centralizado
+          'sm:top-[50%] sm:bottom-auto sm:max-h-[90vh] sm:max-w-lg sm:translate-y-[-50%] sm:rounded-lg sm:pb-6',
           className,
         )}
         {...props}

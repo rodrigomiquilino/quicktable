@@ -49,7 +49,7 @@ export function BadgeValidade({ validade }: { validade: string }) {
 function ListaBadges({ itens, max = 3 }: { itens: string[]; max?: number }) {
   if (!itens.length) return <span className="text-muted-foreground">—</span>
   return (
-    <div className="flex max-w-[22rem] flex-wrap gap-1">
+    <div className="flex max-w-[22rem] gap-1 lg:flex-wrap">
       {itens.slice(0, max).map((i) => (
         <Badge key={i} variant="outline">
           {i}

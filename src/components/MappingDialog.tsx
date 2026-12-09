@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 import { Columns3, RotateCcw } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -35,9 +36,10 @@ interface Props {
   onAplicar: (fonteId: string, mapping: SchemaMapping, lembrar: boolean) => void
   onCabecalho: (fonteId: string, linha: number) => void
   onRestaurar: (fonteId: string) => void
+  trigger?: ReactNode
 }
 
-export function MappingDialog({ fontes, brutos, onAplicar, onCabecalho, onRestaurar }: Props) {
+export function MappingDialog({ fontes, brutos, onAplicar, onCabecalho, onRestaurar, trigger }: Props) {
   const [aberto, setAberto] = useState(false)
   const [fonteId, setFonteId] = useState(fontes[0]?.id)
   const fonte = fontes.find((f) => f.id === fonteId) ?? fontes[0]
@@ -78,9 +80,11 @@ export function MappingDialog({ fontes, brutos, onAplicar, onCabecalho, onRestau
   return (
     <Dialog open={aberto} onOpenChange={setAberto}>
       <DialogTrigger asChild>
+        {trigger ?? (
         <Button variant="outline">
           <Columns3 /> Ajustar colunas
         </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="sm:max-w-4xl">
         <DialogHeader>
@@ -93,10 +97,10 @@ export function MappingDialog({ fontes, brutos, onAplicar, onCabecalho, onRestau
 
         <div className="flex flex-wrap items-end gap-3">
           {fontes.length > 1 && (
-            <label className="grid gap-1 text-sm">
+            <label className="grid w-full gap-1 text-sm sm:w-auto">
               Arquivo
               <Select value={fonte.id} onValueChange={setFonteId}>
-                <SelectTrigger className="w-64">
+                <SelectTrigger className="w-full sm:w-64">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -109,10 +113,10 @@ export function MappingDialog({ fontes, brutos, onAplicar, onCabecalho, onRestau
               </Select>
             </label>
           )}
-          <label className="grid gap-1 text-sm">
+          <label className="grid w-full min-w-0 gap-1 text-sm sm:w-auto">
             Linha do cabeçalho
             <Select value={String(fonte.estrutura.linhaCabecalho)} onValueChange={(v) => onCabecalho(fonte.id, Number(v))}>
-              <SelectTrigger className="w-80">
+              <SelectTrigger className="w-full max-w-full overflow-hidden sm:w-80 [&>span]:min-w-0 [&>span]:truncate">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -138,20 +142,20 @@ export function MappingDialog({ fontes, brutos, onAplicar, onCabecalho, onRestau
             <TableHeader>
               <TableRow>
                 <TableHead>Coluna no arquivo</TableHead>
-                <TableHead>Exemplos</TableHead>
+                <TableHead className="hidden sm:table-cell">Exemplos</TableHead>
                 <TableHead>Papel</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {cab.map((c) => (
                 <TableRow key={c}>
-                  <TableCell className="font-medium">{c}</TableCell>
-                  <TableCell className="text-muted-foreground max-w-[18rem] truncate text-xs">
+                  <TableCell className="max-w-[8rem] truncate font-medium sm:max-w-none" title={c}>{c}</TableCell>
+                  <TableCell className="text-muted-foreground hidden max-w-[18rem] truncate text-xs sm:table-cell">
                     {(amostras[c] ?? []).join(' · ') || '—'}
                   </TableCell>
                   <TableCell>
                     <Select value={papeis[c] ?? 'ignorar'} onValueChange={(v) => mudar(c, v as PapelColuna)}>
-                      <SelectTrigger size="sm" className="w-56">
+                      <SelectTrigger size="sm" className="w-[10.5rem] sm:w-56">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -173,8 +177,8 @@ export function MappingDialog({ fontes, brutos, onAplicar, onCabecalho, onRestau
           <p className="text-destructive text-sm">Defina ao menos a coluna de Quantidade e a de Nome ou Código.</p>
         )}
 
-        <DialogFooter className="items-center sm:justify-between">
-          <div className="flex items-center gap-3">
+        <DialogFooter className="gap-3 sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <label className="flex items-center gap-2 text-sm">
               <Checkbox checked={lembrar} onCheckedChange={(v) => setLembrar(v === true)} />
               Lembrar para relatórios com este cabeçalho

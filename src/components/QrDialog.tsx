@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useMemo, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { AlertTriangle, Copy, ExternalLink, QrCode } from 'lucide-react'
@@ -14,9 +15,10 @@ interface Props {
   gerar: (compacto: boolean) => DadosExportacao
   nomeArquivo: string
   disabled?: boolean
+  trigger?: ReactNode
 }
 
-export function QrDialog({ gerar, nomeArquivo, disabled }: Props) {
+export function QrDialog({ gerar, nomeArquivo, disabled, trigger }: Props) {
   const [aberto, setAberto] = useState(false)
   const [formato, setFormato] = useState<'xlsx' | 'csv'>('xlsx')
   const [compacto, setCompacto] = useState(false)
@@ -35,9 +37,11 @@ export function QrDialog({ gerar, nomeArquivo, disabled }: Props) {
   return (
     <Dialog open={aberto} onOpenChange={setAberto}>
       <DialogTrigger asChild>
+        {trigger ?? (
         <Button variant="outline" disabled={disabled}>
           <QrCode /> QR Code
         </Button>
+        )}
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useMemo, useState } from 'react'
 import { Filter, Layers, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -16,10 +17,13 @@ export function AgruparPor({
   opcoes,
   ativas,
   onChange,
+  trigger,
 }: {
   opcoes: string[]
   ativas: string[]
   onChange: (v: string[]) => void
+  /** botão alternativo (ex.: barra inferior no celular) */
+  trigger?: ReactNode
 }) {
   const alternar = (k: string, marcado: boolean) => {
     if (marcado) onChange(opcoes.filter((o) => o === k || ativas.includes(o)))
@@ -28,10 +32,12 @@ export function AgruparPor({
   return (
     <Popover>
       <PopoverTrigger asChild>
+        {trigger ?? (
         <Button variant="outline">
           <Layers /> Agrupar por
           <Badge variant="secondary">{ativas.length}</Badge>
         </Button>
+        )}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72">
         <p className="mb-2 text-sm font-medium">Dimensões de agrupamento</p>
@@ -57,11 +63,13 @@ export function FiltrosDimensoes({
   registros,
   filtros,
   onChange,
+  trigger,
 }: {
   dimensoes: string[]
   registros: RegistroAdaptado[]
   filtros: FiltrosDimensao
   onChange: (f: FiltrosDimensao) => void
+  trigger?: ReactNode
 }) {
   const [dim, setDim] = useState(dimensoes[0] ?? '')
   const [busca, setBusca] = useState('')
@@ -76,10 +84,12 @@ export function FiltrosDimensoes({
   return (
     <Popover>
       <PopoverTrigger asChild>
+        {trigger ?? (
         <Button variant="outline" disabled={!dimensoes.length}>
           <Filter /> Filtros
           {ativos > 0 && <Badge>{ativos}</Badge>}
         </Button>
+        )}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-80">
         <div className="grid gap-2">

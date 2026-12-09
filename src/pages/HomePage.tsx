@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { forwardRef, type ComponentProps, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   getCoreRowModel,
   getExpandedRowModel,
@@ -9,16 +9,20 @@ import {
   type ExpandedState,
   type SortingState,
 } from '@tanstack/react-table'
-import { AlertTriangle, CheckCircle2, FileSpreadsheet, ShieldCheck, Trash2, FileText, Loader2, Search, Sheet, Upload, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Columns3, Download, Filter, Layers, Plus, QrCode, FileSpreadsheet, ShieldCheck, Trash2, FileText, Loader2, Search, Sheet, Upload, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { buscaGlobal, colunasAgrupadas, colunasDetalhadas, type Linha, type OpcoesColunas } from '@/components/columns'
 import { AgruparPor, FiltrosAtivos, FiltrosDimensoes } from '@/components/Controles'
 import { DataTable } from '@/components/DataTable'
+import { ListaMobile } from '@/components/ListaMobile'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { useCelular } from '@/hooks/useMediaQuery'
+import { cn } from '@/lib/utils'
 import { MappingDialog } from '@/components/MappingDialog'
 import { QrDialog } from '@/components/QrDialog'
 import { canonicoDimensao, ehSomavel } from '@/lib/inference'
@@ -30,7 +34,8 @@ import { formatarNumero } from '@/lib/normalize'
 import { CHAVE, isAgrupada, type FonteImportada, type PlanilhaBruta, type SchemaMapping } from '@/lib/types'
 
 const EXEMPLOS = ['saidas-farmacia-nov.xlsx', 'consumo-almoxarifado-dez.csv']
-const ACEITOS = '.xlsx,.xls,.csv,.txt'
+// extensões + tipos MIME: ajuda o seletor de arquivos do Android/iOS a mostrar as planilhas
+const ACEITOS = '.xlsx,.xls,.csv,.txt,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
 type Modo = 'agrupado' | 'detalhado'
 
@@ -47,6 +52,7 @@ export default function HomePage() {
   const [sorting, setSorting] = useState<SortingState>([{ id: 'quantidadeTotal', desc: true }])
   const [expanded, setExpanded] = useState<ExpandedState>({})
   const inputRef = useRef<HTMLInputElement>(null)
+  const celular = useCelular()
   const [salvos, setSalvos] = useState(contarMappingsSalvos)
 
   /* ---------------- importação ---------------- */
@@ -196,10 +202,70 @@ export default function HomePage() {
   /* ---------------- render ---------------- */
 
   const vazio = fontes.length === 0
+  const nomeExport = nomeArquivoExportacao(modo)
+  const exportar = (f: 'xlsx' | 'csv') => baixar(gerarExport(false), f, nomeExport)
+  const ativosFiltro = Object.values(filtros).filter((v) => v.length).length
+
+  const mapping = (
+    <MappingDialog
+      fontes={fontes}
+      brutos={brutos}
+      onAplicar={(id, m: SchemaMapping, lembrar) => {
+        const f = fontes.find((x) => x.id === id)!
+        if (lembrar) salvarMapping(f.estrutura.cabecalhos, m)
+        setSalvos(contarMappingsSalvos())
+        atualizarFonte({ ...reaplicarMapping(f, brutos[id], m), mappingSalvo: lembrar })
+      }}
+      onCabecalho={(id, linha) => atualizarFonte(redetectarComCabecalho(fontes.find((x) => x.id === id)!, brutos[id], linha))}
+      onRestaurar={(id) => {
+        const f = fontes.find((x) => x.id === id)!
+        esquecerMapping(f.estrutura.cabecalhos)
+        setSalvos(contarMappingsSalvos())
+        atualizarFonte(montarFonte(f.arquivo, brutos[id], f.aba, f.id))
+      }}
+      trigger={
+        celular ? (
+          <BotaoBarra icone={<Columns3 />} rotulo="Colunas" />
+        ) : undefined
+      }
+    />
+  )
+
+  const seletorModo = (
+    <div className="bg-muted grid grid-cols-2 rounded-lg p-1 md:inline-grid" role="group" aria-label="Modo">
+      {(['agrupado', 'detalhado'] as const).map((m) => (
+        <Button
+          key={m}
+          size="sm"
+          variant={modo === m ? 'default' : 'ghost'}
+          className={cn('h-9 md:h-8', modo !== m && 'text-muted-foreground')}
+          onClick={() => setModo(m)}
+          aria-pressed={modo === m}
+        >
+          {m === 'agrupado' ? 'Agrupado' : 'Detalhado'}
+        </Button>
+      ))}
+    </div>
+  )
+
+  const campoBusca = (
+    <div className="relative min-w-[200px] flex-1">
+      <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+      <Input
+        type="search"
+        inputMode="search"
+        enterKeyHint="search"
+        className="h-10 rounded-lg pl-9 md:h-9"
+        placeholder="Buscar medicamento, lote, unidade…"
+        value={busca}
+        onChange={(e) => setBusca(e.target.value)}
+      />
+    </div>
+  )
 
   return (
     <div
-      className="min-h-svh"
+      className="flex min-h-svh flex-col"
       onDragOver={(e) => {
         e.preventDefault()
         setArrastando(true)
@@ -219,84 +285,112 @@ export default function HomePage() {
         </div>
       )}
 
-      <header className="border-b">
-        <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-4 px-4 py-3">
-          <div className="flex items-center gap-2">
-            <Sheet className="size-5" />
-            <h1 className="font-semibold">quickTable</h1>
-            <span className="text-muted-foreground hidden text-sm sm:inline">· consolidação de saídas e estoque</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-muted-foreground flex items-center gap-1 text-xs" title="Nenhum dado é enviado: o app bloqueia qualquer conexão externa e processa tudo neste navegador.">
-              <ShieldCheck className="size-4" /> Seus dados não saem do navegador
+      <input
+        ref={inputRef}
+        type="file"
+        accept={ACEITOS}
+        multiple
+        hidden
+        onChange={(e) => {
+          if (e.target.files?.length) importarArquivos(e.target.files)
+          e.target.value = ''
+        }}
+      />
+
+      {/* Cabeçalho fixo, com área segura do iPhone */}
+      <header className="bg-background/85 supports-[backdrop-filter]:bg-background/70 sticky top-0 z-30 border-b pt-[env(safe-area-inset-top)] backdrop-blur-md">
+        <div className={cn(CONTAINER, 'flex h-14 items-center justify-between gap-3')}>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="bg-primary text-primary-foreground grid size-8 shrink-0 place-items-center rounded-lg">
+              <Sheet className="size-4" />
             </span>
+            <div className="min-w-0 leading-tight">
+              <h1 className="font-semibold">quickTable</h1>
+              <p className="text-muted-foreground hidden truncate text-xs sm:block">Consolidação de saídas e estoque</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1">
+            <span
+              className="text-muted-foreground hidden items-center gap-1.5 text-xs lg:flex"
+              title="Nenhum dado é enviado: o app bloqueia qualquer conexão externa e processa tudo neste navegador."
+            >
+              <ShieldCheck className="size-4 text-emerald-600" /> Seus dados não saem do navegador
+            </span>
+            <ShieldCheck className="size-5 text-emerald-600 lg:hidden" aria-label="Seus dados não saem do navegador" />
             {salvos > 0 && (
               <Button
                 variant="ghost"
-                size="sm"
+                size={celular ? 'icon' : 'sm'}
                 title="Apaga os ajustes de colunas lembrados neste navegador (contêm só nomes de colunas)"
+                aria-label={`Apagar ajustes salvos (${salvos})`}
                 onClick={() => {
                   apagarTudo()
                   setSalvos(0)
                 }}
               >
-                <Trash2 /> Apagar ajustes salvos ({salvos})
+                <Trash2 /> {!celular && `Apagar ajustes salvos (${salvos})`}
+              </Button>
+            )}
+            {!vazio && (
+              <Button
+                size={celular ? 'icon' : 'sm'}
+                onClick={() => inputRef.current?.click()}
+                disabled={carregando}
+                aria-label="Adicionar arquivos"
+                className="rounded-full md:rounded-md"
+              >
+                {carregando ? <Loader2 className="animate-spin" /> : <Plus />} {!celular && 'Adicionar arquivos'}
               </Button>
             )}
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1400px] space-y-4 px-4 py-4">
-        <input
-          ref={inputRef}
-          type="file"
-          accept={ACEITOS}
-          multiple
-          hidden
-          onChange={(e) => {
-            if (e.target.files?.length) importarArquivos(e.target.files)
-            e.target.value = ''
-          }}
-        />
-
+      <main className={cn(CONTAINER, 'flex-1 space-y-4 py-4', !vazio && 'pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-8')}>
         {vazio ? (
-          <Card className="mx-auto mt-8 max-w-2xl">
-            <CardHeader>
-              <CardTitle>Importe um relatório de saída, consumo ou estoque</CardTitle>
-              <CardDescription>
-                .xlsx, .xls ou .csv. O cabeçalho, as colunas e o separador são detectados automaticamente, mesmo com
-                linhas de título, colunas renomeadas ou fora de ordem. Você pode importar vários arquivos de uma vez para
-                consolidar.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <button
-                className="hover:bg-muted/50 flex w-full flex-col items-center gap-2 rounded-lg border-2 border-dashed p-10 text-sm"
-                onClick={() => inputRef.current?.click()}
-                disabled={carregando}
-              >
+          <section className="mx-auto flex max-w-2xl flex-col gap-6 pt-4 md:pt-12">
+            <div className="space-y-2 text-center">
+              <h2 className="text-2xl font-semibold tracking-tight text-balance md:text-3xl">
+                Consolide relatórios de saída em segundos
+              </h2>
+              <p className="text-muted-foreground text-balance">
+                .xlsx, .xls ou .csv. O cabeçalho, as colunas e o separador são detectados sozinhos, mesmo com títulos,
+                colunas renomeadas ou fora de ordem.
+              </p>
+            </div>
+            <button
+              className="bg-card hover:bg-muted/50 active:bg-muted flex w-full flex-col items-center gap-3 rounded-2xl border-2 border-dashed p-10 text-sm transition-colors md:p-14"
+              onClick={() => inputRef.current?.click()}
+              disabled={carregando}
+            >
+              <span className="bg-primary text-primary-foreground grid size-12 place-items-center rounded-full">
                 {carregando ? <Loader2 className="size-6 animate-spin" /> : <Upload className="size-6" />}
-                <span className="font-medium">Clique para escolher ou arraste os arquivos aqui</span>
-              </button>
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="text-muted-foreground">Ou teste com um exemplo:</span>
+              </span>
+              <span className="text-base font-medium">{celular ? 'Toque para escolher as planilhas' : 'Clique para escolher ou arraste os arquivos aqui'}</span>
+              <span className="text-muted-foreground text-xs">Você pode selecionar vários arquivos para consolidar juntos</span>
+            </button>
+            <div className="space-y-2">
+              <p className="text-muted-foreground text-center text-sm">Ou teste com um exemplo fictício</p>
+              <div className="grid gap-2 sm:grid-cols-2">
                 {EXEMPLOS.map((e) => (
-                  <Button key={e} variant="secondary" size="sm" onClick={() => carregarExemplo(e)} disabled={carregando}>
-                    {e.endsWith('.csv') ? <FileText /> : <FileSpreadsheet />} {e}
+                  <Button key={e} variant="outline" className="h-11 justify-start" onClick={() => carregarExemplo(e)} disabled={carregando}>
+                    {e.endsWith('.csv') ? <FileText /> : <FileSpreadsheet />} <span className="truncate">{e}</span>
                   </Button>
                 ))}
               </div>
-            </CardContent>
-          </Card>
+            </div>
+            <p className="text-muted-foreground flex items-center justify-center gap-1.5 text-center text-xs">
+              <ShieldCheck className="size-4 text-emerald-600" /> Tudo é processado neste aparelho. Nada é enviado.
+            </p>
+          </section>
         ) : (
           <>
-            {/* Arquivos importados */}
-            <div className="flex flex-wrap items-center gap-2">
+            {/* Arquivos importados: rolagem horizontal no celular */}
+            <div className="-mx-3 flex snap-x scroll-px-3 gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
               {fontes.map((f) => (
-                <div key={f.id} className="flex items-center gap-1.5 rounded-md border px-2 py-1 text-sm">
+                <div key={f.id} className="bg-card flex shrink-0 snap-start items-center gap-1.5 rounded-lg border py-1 pr-1 pl-2.5 text-sm">
                   {f.arquivo.toLowerCase().endsWith('.csv') ? <FileText className="size-4" /> : <FileSpreadsheet className="size-4" />}
-                  <span className="max-w-[16rem] truncate font-medium" title={f.arquivo}>
+                  <span className="max-w-[10rem] truncate font-medium sm:max-w-[16rem]" title={f.arquivo}>
                     {f.arquivo}
                   </span>
                   {f.abas.length > 1 && (
@@ -341,9 +435,6 @@ export default function HomePage() {
                   </Button>
                 </div>
               ))}
-              <Button variant="ghost" size="sm" onClick={() => inputRef.current?.click()} disabled={carregando}>
-                {carregando ? <Loader2 className="animate-spin" /> : <Upload />} Adicionar arquivos
-              </Button>
             </div>
 
             {[
@@ -358,76 +449,131 @@ export default function HomePage() {
               ]),
               ...erros,
             ].map((a) => (
-              <div key={a} className="border-warning/50 bg-warning/10 flex items-start gap-2 rounded-md border px-3 py-2 text-sm">
+              <div key={a} className="border-warning/50 bg-warning/10 flex items-start gap-2 rounded-lg border px-3 py-2 text-sm">
                 <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {a}
               </div>
             ))}
 
             {/* Resumo de totais */}
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
               {[
                 ['Quantidade total', formatarNumero(totalQtd)],
                 [modo === 'agrupado' ? 'Grupos' : 'Linhas', formatarNumero(visao.length)],
                 ['Movimentos', formatarNumero(totalMov)],
                 ['Linhas ignoradas', formatarNumero(ignoradas), 'Títulos, totais, rodapés e linhas sem dados'],
-              ].map(([t, v, dica]) => (
-                <Card key={t} className="gap-1 py-3" title={dica}>
-                  <CardHeader className="px-4">
-                    <CardDescription>{t}</CardDescription>
+              ].map(([t, v, dica], i) => (
+                <Card key={t} className={cn('gap-0.5 py-3 shadow-xs md:gap-1', i === 0 && 'bg-primary text-primary-foreground')} title={dica}>
+                  <CardHeader className="px-3 md:px-4">
+                    <CardDescription className={cn('text-xs md:text-sm', i === 0 && 'text-primary-foreground/70')}>{t}</CardDescription>
                   </CardHeader>
-                  <CardContent className="px-4 text-2xl font-semibold tabular-nums">{v}</CardContent>
+                  <CardContent className="px-3 text-xl font-semibold tabular-nums md:px-4 md:text-2xl">{v}</CardContent>
                 </Card>
               ))}
             </div>
 
-            {/* Toolbar */}
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="bg-muted inline-flex rounded-md p-0.5" role="group" aria-label="Modo">
-                {(['agrupado', 'detalhado'] as const).map((m) => (
-                  <Button key={m} size="sm" variant={modo === m ? 'default' : 'ghost'} onClick={() => setModo(m)} aria-pressed={modo === m}>
-                    {m === 'agrupado' ? 'Agrupado' : 'Detalhado'}
+            {/* Barra de ferramentas fixa abaixo do cabeçalho */}
+            <div className="bg-background/90 supports-[backdrop-filter]:bg-background/75 sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-3 space-y-2 border-b px-3 py-2 backdrop-blur-md sm:-mx-6 sm:px-6 md:mx-0 md:flex md:flex-wrap md:items-center md:gap-2 md:space-y-0 md:rounded-lg md:border md:px-2 2xl:-mx-0">
+              {celular ? (
+                <>
+                  {campoBusca}
+                  {seletorModo}
+                </>
+              ) : (
+                <>
+                  {seletorModo}
+                  {modo === 'agrupado' && <AgruparPor opcoes={opcoesAgrupamento} ativas={chaves} onChange={setChaves} />}
+                  <FiltrosDimensoes dimensoes={opcoesAgrupamento} registros={registros} filtros={filtros} onChange={setFiltros} />
+                  {mapping}
+                  {campoBusca}
+                  <Separator orientation="vertical" className="!h-6" />
+                  <Button variant="outline" onClick={() => exportar('xlsx')} disabled={!visao.length}>
+                    <FileSpreadsheet /> .xlsx
                   </Button>
-                ))}
-              </div>
-              {modo === 'agrupado' && <AgruparPor opcoes={opcoesAgrupamento} ativas={chaves} onChange={setChaves} />}
-              <FiltrosDimensoes dimensoes={opcoesAgrupamento} registros={registros} filtros={filtros} onChange={setFiltros} />
-              <MappingDialog
-                fontes={fontes}
-                brutos={brutos}
-                onAplicar={(id, m: SchemaMapping, lembrar) => {
-                  const f = fontes.find((x) => x.id === id)!
-                  if (lembrar) salvarMapping(f.estrutura.cabecalhos, m)
-                  setSalvos(contarMappingsSalvos())
-                  atualizarFonte({ ...reaplicarMapping(f, brutos[id], m), mappingSalvo: lembrar })
-                }}
-                onCabecalho={(id, linha) => atualizarFonte(redetectarComCabecalho(fontes.find((x) => x.id === id)!, brutos[id], linha))}
-                onRestaurar={(id) => {
-                  const f = fontes.find((x) => x.id === id)!
-                  esquecerMapping(f.estrutura.cabecalhos)
-                  setSalvos(contarMappingsSalvos())
-                  atualizarFonte(montarFonte(f.arquivo, brutos[id], f.aba, f.id))
-                }}
-              />
-              <div className="relative min-w-[200px] flex-1">
-                <Search className="text-muted-foreground absolute top-2.5 left-2.5 size-4" />
-                <Input className="pl-8" placeholder="Buscar…" value={busca} onChange={(e) => setBusca(e.target.value)} />
-              </div>
-              <Separator orientation="vertical" className="!h-6" />
-              <Button variant="outline" onClick={() => baixar(gerarExport(false), 'xlsx', nomeArquivoExportacao(modo))} disabled={!visao.length}>
-                <FileSpreadsheet /> .xlsx
-              </Button>
-              <Button variant="outline" onClick={() => baixar(gerarExport(false), 'csv', nomeArquivoExportacao(modo))} disabled={!visao.length}>
-                <FileText /> .csv
-              </Button>
-              <QrDialog gerar={gerarExport} nomeArquivo={nomeArquivoExportacao(modo)} disabled={!visao.length} />
+                  <Button variant="outline" onClick={() => exportar('csv')} disabled={!visao.length}>
+                    <FileText /> .csv
+                  </Button>
+                  <QrDialog gerar={gerarExport} nomeArquivo={nomeExport} disabled={!visao.length} />
+                </>
+              )}
             </div>
 
             <FiltrosAtivos filtros={filtros} onChange={setFiltros} />
 
-            <DataTable table={table} opcoes={opcoes} />
+            {celular ? <ListaMobile table={table} opcoes={opcoes} /> : <DataTable table={table} opcoes={opcoes} />}
+
+            {/* Barra de ações inferior, estilo app nativo */}
+            {celular && (
+              <nav
+                className="bg-background/90 supports-[backdrop-filter]:bg-background/75 fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
+                aria-label="Ações"
+              >
+                <div className="grid grid-cols-5">
+                  <AgruparPor
+                    opcoes={opcoesAgrupamento}
+                    ativas={chaves}
+                    onChange={setChaves}
+                    trigger={<BotaoBarra icone={<Layers />} rotulo="Agrupar" disabled={modo !== 'agrupado'} contador={modo === 'agrupado' ? chaves.length : undefined} />}
+                  />
+                  <FiltrosDimensoes
+                    dimensoes={opcoesAgrupamento}
+                    registros={registros}
+                    filtros={filtros}
+                    onChange={setFiltros}
+                    trigger={<BotaoBarra icone={<Filter />} rotulo="Filtros" contador={ativosFiltro || undefined} />}
+                  />
+                  {mapping}
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <BotaoBarra icone={<Download />} rotulo="Exportar" disabled={!visao.length} />
+                    </PopoverTrigger>
+                    <PopoverContent side="top" align="end" className="grid w-56 gap-1 p-2">
+                      <Button variant="ghost" className="h-11 justify-start" onClick={() => exportar('xlsx')}>
+                        <FileSpreadsheet /> Baixar .xlsx
+                      </Button>
+                      <Button variant="ghost" className="h-11 justify-start" onClick={() => exportar('csv')}>
+                        <FileText /> Baixar .csv
+                      </Button>
+                    </PopoverContent>
+                  </Popover>
+                  <QrDialog
+                    gerar={gerarExport}
+                    nomeArquivo={nomeExport}
+                    disabled={!visao.length}
+                    trigger={<BotaoBarra icone={<QrCode />} rotulo="QR Code" disabled={!visao.length} />}
+                  />
+                </div>
+              </nav>
+            )}
           </>
         )}
       </main>
     </div>
   )
 }
+
+const CONTAINER = 'mx-auto w-full max-w-[1920px] px-3 sm:px-6 2xl:px-10'
+
+/** Botão da barra inferior: ícone em cima, rótulo embaixo, área de toque de 56px. */
+const BotaoBarra = forwardRef<
+  HTMLButtonElement,
+  ComponentProps<'button'> & { icone: ReactNode; rotulo: string; contador?: number }
+>(function BotaoBarra({ icone, rotulo, contador, className, ...props }, ref) {
+  return (
+    <button
+      ref={ref}
+      className={cn(
+        'text-muted-foreground active:text-foreground active:bg-muted/60 relative flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors disabled:opacity-40 [&_svg]:size-5',
+        className,
+      )}
+      {...props}
+    >
+      {icone}
+      {rotulo}
+      {contador !== undefined && (
+        <span className="bg-primary text-primary-foreground absolute top-1.5 left-1/2 ml-2 grid min-w-4 place-items-center rounded-full px-1 text-[10px] leading-4">
+          {contador}
+        </span>
+      )}
+    </button>
+  )
+})
