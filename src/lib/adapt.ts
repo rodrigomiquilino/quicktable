@@ -1,4 +1,4 @@
-import { RE_LOTE_VALIDADE, extrairLinhasDados } from './inference'
+import { RE_LOTE_VALIDADE, canonicoDimensao, extrairLinhasDados } from './inference'
 import { dataParaTempo, ehData, normalizarCelula, parseNumero, vazio } from './normalize'
 import { CHAVE, type Celula, type EstruturaDetectada, type RegistroAdaptado, type SchemaMapping } from './types'
 
@@ -98,6 +98,11 @@ export function adaptarLinhas(
       else if (numericas.has(c)) campos[c] = parseNumero(v, dec) ?? v
       else campos[c] = v
     })
+    // dimensões equivalentes entre relatórios ganham também o nome canônico, para agrupar e filtrar juntas
+    for (const d of mapping.dimensoesAgrupaveis) {
+      const canon = canonicoDimensao(d)
+      if (canon !== d && !(canon in campos)) campos[canon] = campos[d]
+    }
     campos[CHAVE.arquivo] = opcoes.arquivo
     registros.push({
       id: `${opcoes.fonteId}:${estrutura.linhaCabecalho + 1 + n}`,

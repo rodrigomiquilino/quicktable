@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { detectarSeparadorDecimal, parseNumero } from './normalize'
-import { detectarLinhaCabecalho, ehSomavel, inferirEstrutura, mappingDosPapeis, papeisDoMapping } from './inference'
+import { canonicoDimensao, detectarLinhaCabecalho, ehSomavel, inferirEstrutura, mappingDosPapeis, papeisDoMapping } from './inference'
 import { adaptarLinhas, separarLoteValidade } from './adapt'
 import { assinaturaCabecalho } from './mappingStore'
 import { consolidar, filtrarRegistros } from './consolidate'
@@ -251,6 +251,25 @@ describe('exatidão dos dados', () => {
   })
   it('a assinatura salva não depende da ordem das colunas', () => {
     expect(assinaturaCabecalho(['A', 'B', 'C'])).toBe(assinaturaCabecalho(['C', 'a', 'B']))
+  })
+})
+
+describe('dimensões equivalentes entre arquivos', () => {
+  it('reconhece nomes equivalentes só pelo nome inteiro', () => {
+    expect(canonicoDimensao('Unidade')).toBe('Unidade de Saúde')
+    expect(canonicoDimensao('UBS')).toBe('Unidade de Saúde')
+    expect(canonicoDimensao('Data Saída')).toBe('Data')
+    expect(canonicoDimensao('Unidade de Medida')).toBe('Unidade de Medida')
+  })
+  it('agrupa os dois exemplos pela mesma "Unidade de Saúde"', () => {
+    const regs = (['saidas-farmacia-nov.xlsx', 'consumo-almoxarifado-dez.csv'] as const).flatMap((f) => {
+      const [aba] = lerPlanilha(exemplo(f), f)
+      const e = inferirEstrutura(aba.linhas)
+      return adaptarLinhas(aba.linhas, e, e.mapping, { fonteId: f, arquivo: f }).registros
+    })
+    const g = consolidar(regs, ['Unidade de Saúde'])
+    expect(g.map((x) => x.valoresAgrupamento['Unidade de Saúde']).sort()).toEqual(['Unidade A', 'Unidade B', 'Unidade C'])
+    expect(g.reduce((s, x) => s + x.totalMovimentos, 0)).toBe(100)
   })
 })
 
