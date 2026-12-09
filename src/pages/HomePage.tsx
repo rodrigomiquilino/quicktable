@@ -21,6 +21,7 @@ import { AgruparPor, FiltrosAtivos, FiltrosDimensoes } from '@/components/Contro
 import { DataTable } from '@/components/DataTable'
 import { MappingDialog } from '@/components/MappingDialog'
 import { QrDialog } from '@/components/QrDialog'
+import { canonicoDimensao } from '@/lib/inference'
 import { consolidar, filtrarRegistros, type FiltrosDimensao } from '@/lib/consolidate'
 import { baixar, montarExportacao, nomeArquivoExportacao } from '@/lib/exporters'
 import { lerArquivo, montarFonte, reaplicarMapping, redetectarComCabecalho } from '@/lib/importar'
@@ -100,7 +101,7 @@ export default function HomePage() {
 
   const dimensoes = useMemo(() => {
     const s = new Set<string>()
-    for (const f of fontes) f.estrutura.mapping.dimensoesAgrupaveis.forEach((d) => s.add(d))
+    for (const f of fontes) f.estrutura.mapping.dimensoesAgrupaveis.forEach((d) => s.add(canonicoDimensao(d)))
     return [...(multiplas ? [CHAVE.arquivo] : []), ...s]
   }, [fontes, multiplas])
 

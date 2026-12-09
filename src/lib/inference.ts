@@ -409,4 +409,27 @@ export function mappingDosPapeis(cabecalhos: string[], papeis: Record<string, Pa
   return m
 }
 
+/**
+ * Nomes equivalentes de dimensões entre relatórios diferentes. Só casa o nome inteiro
+ * (sem acento/maiúsculas), para não juntar colunas que apenas se parecem.
+ */
+export const DIMENSOES_EQUIVALENTES: Record<string, readonly string[]> = {
+  'Unidade de Saúde': ['unidade de saude', 'unidade saude', 'unidade', 'ubs', 'estabelecimento', 'posto', 'posto de saude'],
+  Data: ['data', 'data saida', 'data da saida', 'data de saida', 'dt saida', 'data movimento', 'data do movimento', 'data dispensacao'],
+  Setor: ['setor', 'departamento', 'setor destino'],
+  'Usuário': ['usuario', 'operador', 'responsavel', 'usuario responsavel'],
+  Tipo: ['tipo', 'tipo de saida', 'tipo saida', 'tipo movimento', 'tipo de movimento'],
+  'Apresentação': ['apresentacao', 'forma farmaceutica', 'forma'],
+  'Farmácia': ['farmacia', 'farmacia dispensadora'],
+}
+
+const INDICE_EQUIVALENTES = new Map(
+  Object.entries(DIMENSOES_EQUIVALENTES).flatMap(([canon, termos]) => termos.map((t) => [t, canon] as const)),
+)
+
+/** Nome canônico de uma dimensão ("Unidade" e "UBS" => "Unidade de Saúde"); sem equivalente, o próprio nome. */
+export function canonicoDimensao(cabecalho: string): string {
+  return INDICE_EQUIVALENTES.get(normalizarTexto(cabecalho)) ?? cabecalho
+}
+
 export { RE_LOTE_VALIDADE }
