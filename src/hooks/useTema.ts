@@ -7,6 +7,11 @@ const media = () => window.matchMedia('(prefers-color-scheme: dark)')
 export function aplicarTema(t: Tema) {
   document.documentElement.classList.toggle('dark', t === 'escuro')
   document.documentElement.style.colorScheme = t === 'escuro' ? 'dark' : 'light'
+  // barra de status do celular / barra de título do app instalado acompanha o tema escolhido
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => {
+    m.content = t === 'escuro' ? '#171717' : '#ffffff'
+    m.removeAttribute('media')
+  })
 }
 
 export const temaDoSistema = (): Tema => (media().matches ? 'escuro' : 'claro')

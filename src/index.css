@@ -78,5 +78,11 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
+    /* sensação de app: sem "puxar para atualizar" acidental e sem flash azul ao tocar */
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  input[type='search']::-webkit-search-cancel-button {
+    -webkit-appearance: none;
   }
 }

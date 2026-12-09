@@ -35,6 +35,10 @@ O quickTable é isso.
 
 <p align="center"><img src="docs/qrcode.png" width="420" alt="QR Code para baixar no celular" /> <img src="docs/celular.png" width="220" alt="Página de download no celular" /></p>
 
+**📲 Funciona como app no celular.** Dá para instalar na tela inicial (Android e iPhone), abre em tela cheia e funciona sem internet. No celular, a tabela vira uma lista de cartões, que se expandem num toque, e as ações ficam numa barra inferior ao alcance do polegar.
+
+<p align="center"><img src="docs/app-celular.png" width="260" alt="quickTable no celular" /> <img src="docs/app-celular-colunas.png" width="260" alt="Ajuste de colunas no celular" /></p>
+
 ## Privacidade em primeiro lugar
 
 Relatórios de dispensação têm informação sensível. Por isso, desde o início, eu tomei algumas decisões:
@@ -43,6 +47,7 @@ Relatórios de dispensação têm informação sensível. Por isso, desde o iní
 - **O QR Code não passa pelo servidor.** Os dados ficam depois do `#` do link, e essa parte nunca é enviada ao GitHub Pages. Depois de lidos no celular, eles são apagados da barra de endereço.
 - **Nada fica guardado.** As planilhas só existem na memória da aba. O único dado salvo é o ajuste de colunas, quando você pede, e mesmo assim só com nomes de colunas, nunca valores. Um botão apaga tudo.
 - **O leitor de planilhas roda isolado** num Web Worker descartável, com tempo limite e limite de tamanho.
+- **O modo offline guarda só o próprio app** (HTML, JS, ícones), nunca as suas planilhas, que são lidas do aparelho e não baixadas.
 - **Os exemplos do repositório são fictícios**, gerados por script.
 
 ## Como foi construído
@@ -87,8 +92,9 @@ Na tela inicial há dois relatórios de exemplo para testar sem precisar de arqu
 
 ## Próximos passos
 
-- [ ] Unificar dimensões equivalentes entre arquivos diferentes ("Unidade" e "Unidade de Saúde")
-- [ ] Modo escuro
+- [x] Unificar dimensões equivalentes entre arquivos diferentes ("Unidade" e "Unidade de Saúde")
+- [x] Modo escuro
+- [x] Experiência de app no celular (PWA instalável e offline)
 - [ ] Gráfico de consumo por período
 - [ ] Alerta de estoque mínimo cruzando com relatório de saldo
 
