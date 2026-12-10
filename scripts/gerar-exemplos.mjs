@@ -1,10 +1,10 @@
-// Gera planilhas de exemplo em public/exemplos (usadas no botão "Carregar exemplo" e nos testes).
+// Gera as planilhas fictícias usadas nos testes, em src/lib/__fixtures__ (não são publicadas no site).
 // Uso: node scripts/gerar-exemplos.mjs
 import fs from 'node:fs'
 import path from 'node:path'
 import * as XLSX from 'xlsx'
 
-const out = path.resolve(import.meta.dirname, '../public/exemplos')
+const out = path.resolve(import.meta.dirname, '../src/lib/__fixtures__')
 fs.mkdirSync(out, { recursive: true })
 
 let s = 42

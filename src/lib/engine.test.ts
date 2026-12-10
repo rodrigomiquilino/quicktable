@@ -12,7 +12,7 @@ import { gerarCsv, montarExportacao } from './exporters'
 import { CHAVE, type Celula } from './types'
 
 const exemplo = (f: string) => {
-  const b = fs.readFileSync(path.resolve(import.meta.dirname, '../../public/exemplos', f))
+  const b = fs.readFileSync(path.resolve(import.meta.dirname, '__fixtures__', f))
   return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer
 }
 

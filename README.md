@@ -55,7 +55,7 @@ Relatórios de dispensação têm informação sensível. Por isso, desde o iní
 - **Nada fica guardado.** As planilhas só existem na memória da aba. O único dado salvo é o ajuste de colunas, quando você pede, e mesmo assim só com nomes de colunas, nunca valores. Um botão apaga tudo.
 - **O leitor de planilhas roda isolado** num Web Worker descartável, com tempo limite e limite de tamanho.
 - **O modo offline guarda só o próprio app** (HTML, JS, ícones), nunca as suas planilhas, que são lidas do aparelho e não baixadas.
-- **Os exemplos do repositório são fictícios**, gerados por script.
+- **As planilhas usadas nos testes são fictícias**, geradas por script, e não são publicadas no site.
 
 ## Como foi construído
 
@@ -92,7 +92,7 @@ npm test           # testes
 npm run build      # versão de produção em dist/
 ```
 
-Na tela inicial há dois relatórios de exemplo para testar sem precisar de arquivo próprio:
+Os testes usam dois relatórios fictícios, em `src/lib/__fixtures__`:
 
 - um `.xlsx` com título, `Lote - Validade` numa coluna só e total no rodapé;
 - um `.csv` com `;`, em Windows-1252, com números `1.200` e colunas renomeadas.
