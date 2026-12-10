@@ -9,8 +9,9 @@ import {
   useReactTable,
   type ExpandedState,
   type SortingState,
+  type VisibilityState,
 } from '@tanstack/react-table'
-import { AlertTriangle, CheckCircle2, Columns3, Download, Filter, Layers, Moon, Plus, QrCode, Sun, FileSpreadsheet, ShieldCheck, Trash2, FileText, Loader2, Search, Sheet, Upload, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Columns3, Download, Filter, Layers, Moon, Plus, QrCode, Settings2, SlidersHorizontal, Sun, FileSpreadsheet, ShieldCheck, Trash2, FileText, Loader2, Search, Sheet, Upload, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
@@ -18,7 +19,8 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { buscaGlobal, colunasAgrupadas, colunasDetalhadas, type Linha, type OpcoesColunas } from '@/components/columns'
-import { AgruparPor, FiltrosAtivos, FiltrosDimensoes } from '@/components/Controles'
+import { FiltrosAtivos } from '@/components/Controles'
+import { PainelVisao, type AbaPainel } from '@/components/PainelVisao'
 import { DataTable } from '@/components/DataTable'
 import { ListaMobile } from '@/components/ListaMobile'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -28,7 +30,7 @@ import { MappingDialog } from '@/components/MappingDialog'
 import { QrDialog } from '@/components/QrDialog'
 import { canonicoDimensao, ehSomavel } from '@/lib/inference'
 import { consolidar, filtrarRegistros, type FiltrosDimensao } from '@/lib/consolidate'
-import { baixar, montarExportacao, nomeArquivoExportacao } from '@/lib/exporters'
+import { baixar, exportarColunas, nomeArquivoExportacao } from '@/lib/exporters'
 import { lerArquivo, montarFonte, reaplicarMapping, redetectarComCabecalho } from '@/lib/importar'
 import { apagarTudo, contarMappingsSalvos, esquecerMapping, salvarMapping } from '@/lib/mappingStore'
 import { formatarNumero } from '@/lib/normalize'
@@ -52,6 +54,10 @@ export default function HomePage() {
   const [busca, setBusca] = useState('')
   const [sorting, setSorting] = useState<SortingState>([{ id: 'quantidadeTotal', desc: true }])
   const [expanded, setExpanded] = useState<ExpandedState>({})
+  // colunas ocultas, lembradas separadamente para cada modo
+  const [visibilidade, setVisibilidade] = useState<Record<Modo, VisibilityState>>({ agrupado: {}, detalhado: {} })
+  const [painel, setPainel] = useState<{ aberto: boolean; aba: AbaPainel }>({ aberto: false, aba: 'agrupar' })
+  const abrirPainel = (aba: AbaPainel) => setPainel({ aberto: true, aba })
   const inputRef = useRef<HTMLInputElement>(null)
   const celular = useCelular()
   const [salvos, setSalvos] = useState(contarMappingsSalvos)
@@ -172,8 +178,10 @@ export default function HomePage() {
   const table = useReactTable<Linha>({
     data: dados,
     columns,
-    state: { sorting, globalFilter: busca, expanded },
+    state: { sorting, globalFilter: busca, expanded, columnVisibility: visibilidade[modo] },
     onSortingChange: setSorting,
+    onColumnVisibilityChange: (u) =>
+      setVisibilidade((v) => ({ ...v, [modo]: typeof u === 'function' ? u(v[modo]) : u })),
     onGlobalFilterChange: setBusca,
     onExpandedChange: setExpanded,
     globalFilterFn: buscaGlobal,
@@ -194,11 +202,22 @@ export default function HomePage() {
   const totalMov = visao.reduce((s, l) => s + (isAgrupada(l) ? l.totalMovimentos : 1), 0)
   const ignoradas = fontes.reduce((s, f) => s + f.linhasIgnoradas, 0)
 
-  const cfgExport = { modo, chaves, dimensoes, numericas, temCodigo, temLote, temValidade }
+  // exporta exatamente o que está na tela: colunas visíveis, na ordem, com filtro, busca e ordenação
   const gerarExport = useCallback(
-    (compacto: boolean) => montarExportacao(table.getPrePaginationRowModel().rows.map((r) => r.original), cfgExport, compacto),
+    (compacto: boolean) => {
+      const rows = table.getPrePaginationRowModel().rows
+      const cols = table
+        .getVisibleLeafColumns()
+        .filter((c) => c.id !== 'expandir')
+        .map((c) => ({
+          rotulo: c.columnDef.meta?.rotulo ?? c.id,
+          essencial: c.columnDef.meta?.essencial,
+          valor: (i: number) => rows[i].getValue(c.id),
+        }))
+      return exportarColunas(cols, rows.length, compacto)
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [table, dados, busca, sorting, modo, chaves],
+    [table, dados, busca, sorting, modo, chaves, visibilidade],
   )
 
   /* ---------------- render ---------------- */
@@ -207,6 +226,7 @@ export default function HomePage() {
   const nomeExport = nomeArquivoExportacao(modo)
   const exportar = (f: 'xlsx' | 'csv') => baixar(gerarExport(false), f, nomeExport)
   const ativosFiltro = Object.values(filtros).filter((v) => v.length).length
+  const ocultas = Object.values(visibilidade[modo]).filter((v) => v === false).length
 
   const mapping = (
     <MappingDialog
@@ -226,9 +246,9 @@ export default function HomePage() {
         atualizarFonte(montarFonte(f.arquivo, brutos[id], f.aba, f.id))
       }}
       trigger={
-        celular ? (
-          <BotaoBarra icone={<Columns3 />} rotulo="Colunas" />
-        ) : undefined
+        <Button variant="ghost" size="sm" className="text-muted-foreground h-8 shrink-0" title="Conferir qual coluna do arquivo é código, nome, quantidade…">
+          <Settings2 /> Mapeamento
+        </Button>
       }
     />
   )
@@ -397,7 +417,7 @@ export default function HomePage() {
         ) : (
           <>
             {/* Arquivos importados: rolagem horizontal no celular */}
-            <div className="-mx-3 flex snap-x scroll-px-3 gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+            <div className="-mx-3 flex snap-x scroll-px-3 items-center gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
               {fontes.map((f) => (
                 <div key={f.id} className="bg-card flex shrink-0 snap-start items-center gap-1.5 rounded-lg border py-1 pr-1 pl-2.5 text-sm">
                   {f.arquivo.toLowerCase().endsWith('.csv') ? <FileText className="size-4" /> : <FileSpreadsheet className="size-4" />}
@@ -446,16 +466,17 @@ export default function HomePage() {
                   </Button>
                 </div>
               ))}
+              {mapping}
             </div>
 
             {[
               ...fontes.flatMap((f) => [
                 ...f.estrutura.avisos.map((a) => `${f.arquivo}: ${a}`),
                 ...(f.quantidadesInvalidas
-                  ? [`${f.arquivo}: ${f.quantidadesInvalidas} linha(s) com quantidade vazia ou ilegível entraram como 0. Confira no modo Detalhado ou em "Ajustar colunas".`]
+                  ? [`${f.arquivo}: ${f.quantidadesInvalidas} linha(s) com quantidade vazia ou ilegível entraram como 0. Confira no modo Detalhado ou em "Mapeamento".`]
                   : []),
                 ...(f.conferencia && !f.conferencia.confere
-                  ? [`${f.arquivo}: a soma calculada (${formatarNumero(f.conferencia.calculado)}) não bate com o total do relatório (${formatarNumero(f.conferencia.informado)}). Verifique a coluna de quantidade em "Ajustar colunas".`]
+                  ? [`${f.arquivo}: a soma calculada (${formatarNumero(f.conferencia.calculado)}) não bate com o total do relatório (${formatarNumero(f.conferencia.informado)}). Verifique a coluna de quantidade em "Mapeamento".`]
                   : []),
               ]),
               ...erros,
@@ -486,15 +507,29 @@ export default function HomePage() {
             <div className="bg-background/90 supports-[backdrop-filter]:bg-background/75 sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-3 space-y-2 border-b px-3 py-2 backdrop-blur-md sm:-mx-6 sm:px-6 md:mx-0 md:flex md:flex-wrap md:items-center md:gap-2 md:space-y-0 md:rounded-lg md:border md:px-2 2xl:-mx-0">
               {celular ? (
                 <>
-                  {campoBusca}
+                  <div className="flex gap-2">
+                    {campoBusca}
+                    <Button variant="outline" size="icon" className="size-10 shrink-0" onClick={() => abrirPainel('agrupar')} aria-label="Personalizar visão">
+                      <SlidersHorizontal />
+                    </Button>
+                  </div>
                   {seletorModo}
                 </>
               ) : (
                 <>
                   {seletorModo}
-                  {modo === 'agrupado' && <AgruparPor opcoes={opcoesAgrupamento} ativas={chaves} onChange={setChaves} />}
-                  <FiltrosDimensoes dimensoes={opcoesAgrupamento} registros={registros} filtros={filtros} onChange={setFiltros} />
-                  {mapping}
+                  <Button variant="outline" onClick={() => abrirPainel('agrupar')} disabled={modo !== 'agrupado'}>
+                    <Layers /> Agrupar
+                    {modo === 'agrupado' && <Badge variant="secondary" className="h-5 px-1.5">{chaves.length}</Badge>}
+                  </Button>
+                  <Button variant="outline" onClick={() => abrirPainel('filtros')}>
+                    <Filter /> Filtros
+                    {ativosFiltro > 0 && <Badge className="h-5 px-1.5">{ativosFiltro}</Badge>}
+                  </Button>
+                  <Button variant="outline" onClick={() => abrirPainel('colunas')}>
+                    <Columns3 /> Colunas
+                    {ocultas > 0 && <Badge variant="secondary" className="h-5 px-1.5">-{ocultas}</Badge>}
+                  </Button>
                   {campoBusca}
                   <Separator orientation="vertical" className="!h-6" />
                   <Button variant="outline" onClick={() => exportar('xlsx')} disabled={!visao.length}>
@@ -510,6 +545,22 @@ export default function HomePage() {
 
             <FiltrosAtivos filtros={filtros} onChange={setFiltros} />
 
+            <PainelVisao
+              aberto={painel.aberto}
+              onOpenChange={(aberto) => setPainel((p) => ({ ...p, aberto }))}
+              aba={painel.aba}
+              onAba={(aba) => setPainel((p) => ({ ...p, aba }))}
+              modo={modo}
+              onModo={setModo}
+              opcoes={opcoesAgrupamento}
+              chaves={chaves}
+              onChaves={setChaves}
+              registros={registros}
+              filtros={filtros}
+              onFiltros={setFiltros}
+              table={table}
+            />
+
             {celular ? <ListaMobile table={table} opcoes={opcoes} /> : <DataTable table={table} opcoes={opcoes} />}
 
             {/* Barra de ações inferior, estilo app nativo */}
@@ -519,20 +570,14 @@ export default function HomePage() {
                 aria-label="Ações"
               >
                 <div className="grid grid-cols-5">
-                  <AgruparPor
-                    opcoes={opcoesAgrupamento}
-                    ativas={chaves}
-                    onChange={setChaves}
-                    trigger={<BotaoBarra icone={<Layers />} rotulo="Agrupar" disabled={modo !== 'agrupado'} contador={modo === 'agrupado' ? chaves.length : undefined} />}
+                  <BotaoBarra
+                    icone={<Layers />}
+                    rotulo="Agrupar"
+                    onClick={() => abrirPainel('agrupar')}
+                    contador={modo === 'agrupado' ? chaves.length : undefined}
                   />
-                  <FiltrosDimensoes
-                    dimensoes={opcoesAgrupamento}
-                    registros={registros}
-                    filtros={filtros}
-                    onChange={setFiltros}
-                    trigger={<BotaoBarra icone={<Filter />} rotulo="Filtros" contador={ativosFiltro || undefined} />}
-                  />
-                  {mapping}
+                  <BotaoBarra icone={<Filter />} rotulo="Filtros" onClick={() => abrirPainel('filtros')} contador={ativosFiltro || undefined} />
+                  <BotaoBarra icone={<Columns3 />} rotulo="Colunas" onClick={() => abrirPainel('colunas')} contador={ocultas ? -ocultas : undefined} />
                   <Popover>
                     <PopoverTrigger asChild>
                       <BotaoBarra icone={<Download />} rotulo="Exportar" disabled={!visao.length} />

@@ -283,10 +283,10 @@ export function inferirEstrutura(linhas: Celula[][], linhaForcada?: number): Est
       .reverse()
       .find((p) => penalidade(p) === 1 && pontuarSinonimo(p.norm, SINONIMOS.codigo) === 0)
     qtd ??= numericas[numericas.length - 1]
-    if (qtd) avisos.push(`Quantidade inferida pela amostragem de valores: "${qtd.nome}". Confira em "Ajustar colunas".`)
+    if (qtd) avisos.push(`Quantidade inferida pela amostragem de valores: "${qtd.nome}". Confira em "Mapeamento".`)
   }
   if (qtd) papeis[qtd.nome] = 'quantidade'
-  else avisos.push('Nenhuma coluna numérica de quantidade foi encontrada. Selecione-a em "Ajustar colunas".')
+  else avisos.push('Nenhuma coluna numérica de quantidade foi encontrada. Selecione-a em "Mapeamento".')
 
   // Código
   const cod = escolher(comDados.filter(livre), (p) => {

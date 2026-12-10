@@ -1,4 +1,14 @@
-import type { Column, ColumnDef, FilterFn } from '@tanstack/react-table'
+import type { Column, ColumnDef, FilterFn, RowData } from '@tanstack/react-table'
+
+declare module '@tanstack/react-table' {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  interface ColumnMeta<TData extends RowData, TValue> {
+    /** nome da coluna no painel de colunas e na exportação */
+    rotulo: string
+    /** entra na exportação "só colunas essenciais" */
+    essencial?: boolean
+  }
+}
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -86,6 +96,32 @@ export interface OpcoesColunas {
   temValidade: boolean
 }
 
+const ROTULOS_FIXOS: Record<string, string> = {
+  expandir: '',
+  quantidadeTotal: 'Quantidade total',
+  totalMovimentos: 'Movimentos',
+  lotes: 'Lotes',
+  validades: 'Validades',
+  codigo: 'Código',
+  nome: 'Nome / Medicamento',
+  quantidade: 'Quantidade',
+  lote: 'Lote',
+  validade: 'Validade',
+}
+const ESSENCIAIS = new Set(['quantidadeTotal', 'codigo', 'nome', 'quantidade'])
+
+/** Rótulo legível de uma coluna a partir do id (g:, d:, t:, n: são prefixos internos). */
+export function rotuloColuna(id: string): string {
+  if (id in ROTULOS_FIXOS) return ROTULOS_FIXOS[id]
+  const [prefixo, ...resto] = id.split(':')
+  const nome = resto.join(':')
+  if (prefixo === 't') return `Total ${nome}`
+  return rotuloChave(nome)
+}
+
+const comMeta = (cols: Col[]): Col[] =>
+  cols.map((c) => ({ ...c, meta: { rotulo: rotuloColuna(c.id!), essencial: ESSENCIAIS.has(c.id!) || c.id!.startsWith('g:') } }))
+
 export function colunasAgrupadas(o: OpcoesColunas): Col[] {
   const g = (l: Linha) => l as LinhaAgrupadaDinamica
   const cols: Col[] = [
@@ -161,7 +197,7 @@ export function colunasAgrupadas(o: OpcoesColunas): Col[] {
       cell: ({ getValue }) => num(getValue<number>()),
       enableGlobalFilter: false,
     })
-  return cols
+  return comMeta(cols)
 }
 
 export function colunasDetalhadas(o: OpcoesColunas): Col[] {
@@ -215,5 +251,5 @@ export function colunasDetalhadas(o: OpcoesColunas): Col[] {
       cell: ({ getValue }) => num(getValue<number>()),
       enableGlobalFilter: false,
     })
-  return cols
+  return comMeta(cols)
 }
