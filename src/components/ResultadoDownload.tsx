@@ -7,7 +7,7 @@ import { baixar, type DadosExportacao } from '@/lib/exporters'
 import { formatarNumero } from '@/lib/normalize'
 
 /** Dados recebidos no celular: inicia o download sozinho e oferece botões e uma prévia. */
-export function ResultadoDownload({ dados, nome, formato }: { dados: DadosExportacao; nome: string; formato: 'xlsx' | 'csv' }) {
+export function ResultadoDownload({ dados, nome, formato, cifrado = false }: { dados: DadosExportacao; nome: string; formato: 'xlsx' | 'csv'; cifrado?: boolean }) {
   const [baixou, setBaixou] = useState(false)
 
   useEffect(() => {    // alguns navegadores bloqueiam downloads automáticos: os botões ficam como alternativa
@@ -45,8 +45,10 @@ export function ResultadoDownload({ dados, nome, formato }: { dados: DadosExport
       </Card>
 
       <p className="text-muted-foreground px-1 text-xs">
-        Os dados chegaram por QR Code e foram processados só neste aparelho: nada passou por servidor. Se o celular for
-        compartilhado, apague o arquivo baixado quando não precisar mais.
+        {cifrado
+          ? 'Os dados vieram criptografados e foram abertos só neste aparelho, com a chave que estava no QR Code.'
+          : 'Os dados chegaram por QR Code e foram processados só neste aparelho: nada passou por servidor.'}{' '}
+        Se o celular for compartilhado, apague o arquivo baixado quando não precisar mais.
       </p>
 
       <div className="overflow-hidden rounded-xl border">

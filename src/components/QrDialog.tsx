@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
-import { ArrowLeft, ArrowRight, Copy, ExternalLink, Film, Link2, Pause, Play, QrCode, Smartphone } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Copy, ExternalLink, Film, Link2, Loader2, Lock, Pause, Play, QrCode, ShieldCheck, Smartphone } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -8,7 +8,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { DadosExportacao } from '@/lib/exporters'
 import { formatarNumero } from '@/lib/normalize'
-import { avaliarTamanho, codificarPayload, montarUrlExport, urlBase } from '@/lib/qr'
+import { avaliarTamanho, empacotar, montarUrlCompacta, urlBase } from '@/lib/qr'
+import { enviar, montarUrlCurta, VALIDADE_HORAS } from '@/lib/linkCurto'
 import { gerarQuadros } from '@/lib/transfer'
 import { cn } from '@/lib/utils'
 
@@ -20,7 +21,7 @@ interface Props {
   trigger?: ReactNode
 }
 
-type Modo = 'link' | 'sequencia'
+type Modo = 'link' | 'sequencia' | 'curto'
 
 const VELOCIDADES = { lenta: 3, normal: 5, rapida: 8 } as const
 const DENSIDADES = { leve: 450, media: 700, densa: 1000 } as const
@@ -29,17 +30,37 @@ const DENSIDADES = { leve: 450, media: 700, densa: 1000 } as const
 export function QrDialog({ gerar, nomeArquivo, disabled, trigger }: Props) {
   const [aberto, setAberto] = useState(false)
   const [formato, setFormato] = useState<'xlsx' | 'csv'>('xlsx')
-  const [compacto, setCompacto] = useState(false)
+  // null = automático: usa todas as colunas se couber num QR só; senão, só as essenciais
+  const [compacto, setCompacto] = useState<boolean | null>(null)
   const [escolha, setEscolha] = useState<Modo | null>(null)
+  const [res, setRes] = useState<{ url: string; dados: DadosExportacao; compacto: boolean } | null>(null)
 
-  const dados = useMemo(() => (aberto ? gerar(compacto) : null), [aberto, gerar, compacto])
-  const url = useMemo(
-    () => (dados ? montarUrlExport(urlBase(), codificarPayload(dados, nomeArquivo), formato) : ''),
-    [dados, nomeArquivo, formato],
-  )
-  const cabeEmUm = avaliarTamanho(url) === 'ok'
+  useEffect(() => {
+    if (!aberto) return
+    let vivo = true
+    const montar = async (c: boolean) => {
+      const d = gerar(c)
+      return { dados: d, compacto: c, url: montarUrlCompacta(urlBase(), await empacotar(d), formato) }
+    }
+    ;(async () => {
+      let r = await montar(compacto ?? false)
+      if (compacto === null && avaliarTamanho(r.url) !== 'ok') {
+        const menor = await montar(true)
+        // só troca se assim couber num QR só; se não couber de jeito nenhum, a sequência leva tudo
+        if (avaliarTamanho(menor.url) === 'ok') r = menor
+      }
+      if (vivo) setRes(r)
+    })()
+    return () => {
+      vivo = false
+    }
+  }, [aberto, gerar, compacto, formato])
+
+  const dados = res?.dados ?? null
+  const url = res?.url ?? ''
+  const cabeEmUm = !!res && avaliarTamanho(url) === 'ok'
   // automático: link quando cabe com folga; senão, sequência
-  const modo: Modo = escolha ?? (cabeEmUm ? 'link' : 'sequencia')
+  const modo: Modo = escolha ?? (cabeEmUm || !res ? 'link' : 'sequencia')
   const local = /^(localhost|127\.|192\.168\.|10\.)/.test(window.location.hostname)
 
   return (
@@ -47,7 +68,11 @@ export function QrDialog({ gerar, nomeArquivo, disabled, trigger }: Props) {
       open={aberto}
       onOpenChange={(v) => {
         setAberto(v)
-        if (!v) setEscolha(null)
+        if (!v) {
+          setEscolha(null)
+          setRes(null)
+          setCompacto(null)
+        }
       }}
     >
       <DialogTrigger asChild>
@@ -61,16 +86,19 @@ export function QrDialog({ gerar, nomeArquivo, disabled, trigger }: Props) {
         <DialogHeader>
           <DialogTitle>Levar para o celular</DialogTitle>
           <DialogDescription>
-            {formatarNumero(dados?.linhas.length ?? 0)} linha(s) da visão atual. Os dados vão direto da tela para a câmera:
-            nada passa por servidor.
+            {formatarNumero(dados?.linhas.length ?? 0)} linha(s) da visão atual.{' '}
+            {modo === 'curto'
+              ? 'Os dados saem daqui só criptografados, e a chave fica no QR Code.'
+              : 'Os dados vão direto da tela para a câmera: nada passa por servidor.'}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="bg-muted grid grid-cols-2 rounded-lg p-1" role="tablist">
+        <div className="bg-muted grid grid-cols-3 rounded-lg p-1" role="tablist">
           {(
             [
               ['link', Link2, 'QR único'],
               ['sequencia', Film, 'Sequência'],
+              ['curto', Lock, 'Link curto'],
             ] as const
           ).map(([m, Icone, rotulo]) => (
             <Button
@@ -98,13 +126,16 @@ export function QrDialog({ gerar, nomeArquivo, disabled, trigger }: Props) {
             </SelectContent>
           </Select>
           <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={compacto} onCheckedChange={(v) => setCompacto(v === true)} />
+            <Checkbox checked={res?.compacto ?? false} onCheckedChange={(v) => setCompacto(v === true)} />
             Só colunas essenciais
+            {compacto === null && res?.compacto && <span className="text-muted-foreground text-xs">(automático, para caber)</span>}
           </label>
         </div>
 
         {modo === 'link' ? (
-          <QrLink url={url} cabeEmUm={cabeEmUm} onSequencia={() => setEscolha('sequencia')} />
+          <QrLink url={url} cabeEmUm={cabeEmUm} onSequencia={() => setEscolha('sequencia')} onCurto={() => setEscolha('curto')} />
+        ) : modo === 'curto' ? (
+          <QrCurto gerar={() => gerar(compacto ?? false)} formato={formato} />
         ) : (
           dados && <QrSequencia dados={dados} nome={nomeArquivo} formato={formato} />
         )}
@@ -120,19 +151,24 @@ export function QrDialog({ gerar, nomeArquivo, disabled, trigger }: Props) {
   )
 }
 
-function QrLink({ url, cabeEmUm, onSequencia }: { url: string; cabeEmUm: boolean; onSequencia: () => void }) {
-  const [copiado, setCopiado] = useState(false)
+function QrLink({ url, cabeEmUm, onSequencia, onCurto }: { url: string; cabeEmUm: boolean; onSequencia: () => void; onCurto: () => void }) {
   const nivel = avaliarTamanho(url)
+  if (!url) return <p className="text-muted-foreground py-10 text-center text-sm">Preparando…</p>
   if (nivel === 'excedido')
     return (
       <div className="bg-muted/50 space-y-3 rounded-xl border p-4 text-sm">
         <p>
-          Estes dados não cabem num QR Code só. Use a <b>sequência</b>: o celular lê vários QR Codes seguidos pela câmera,
-          sem limite de tamanho.
+          Estes dados não cabem num QR Code só. Use a <b>sequência</b> (o celular lê vários QR Codes seguidos, sem sair do
+          aparelho) ou um <b>link curto</b> criptografado.
         </p>
-        <Button className="w-full" onClick={onSequencia}>
-          <Film /> Usar sequência
-        </Button>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Button onClick={onSequencia}>
+            <Film /> Usar sequência
+          </Button>
+          <Button variant="outline" onClick={onCurto}>
+            <Lock /> Gerar link curto
+          </Button>
+        </div>
       </div>
     )
   return (
@@ -150,24 +186,7 @@ function QrLink({ url, cabeEmUm, onSequencia }: { url: string; cabeEmUm: boolean
           .
         </p>
       )}
-      <div className="flex gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={async () => {
-            await navigator.clipboard.writeText(url)
-            setCopiado(true)
-            setTimeout(() => setCopiado(false), 1500)
-          }}
-        >
-          <Copy /> {copiado ? 'Copiado!' : 'Copiar link'}
-        </Button>
-        <Button variant="ghost" size="sm" asChild>
-          <a href={url} target="_blank" rel="noreferrer">
-            <ExternalLink /> Abrir aqui
-          </a>
-        </Button>
-      </div>
+      <BotoesLink url={url} />
     </div>
   )
 }
@@ -269,6 +288,90 @@ function QrSequencia({ dados, nome, formato }: { dados: DadosExportacao; nome: s
         Se a câmera não estiver captando, use “Lenta” e “QR leve”. Se estiver indo bem, “Rápida” e “QR denso” terminam
         mais rápido.
       </p>
+    </div>
+  )
+}
+
+/** Link curto: só com o clique do usuário os dados (cifrados) saem do navegador. */
+function QrCurto({ gerar, formato }: { gerar: () => DadosExportacao; formato: 'xlsx' | 'csv' }) {
+  const [estado, setEstado] = useState<
+    { s: 'inicio' } | { s: 'enviando' } | { s: 'pronto'; url: string; expira: Date; formato: string } | { s: 'erro'; msg: string }
+  >({ s: 'inicio' })
+
+  const gerarLink = async () => {
+    setEstado({ s: 'enviando' })
+    try {
+      const { id, segredo, expira } = await enviar(gerar())
+      setEstado({ s: 'pronto', url: montarUrlCurta(urlBase(), id, segredo, formato), expira, formato })
+    } catch (e) {
+      setEstado({ s: 'erro', msg: e instanceof Error ? e.message : String(e) })
+    }
+  }
+
+  // se o formato mudou depois de gerar, o link pronto deixa de valer
+  if (estado.s === 'pronto' && estado.formato === formato)
+    return (
+      <div className="space-y-3">
+        <div className="mx-auto w-full max-w-[16rem] rounded-xl bg-white p-3">
+          <QRCodeSVG value={estado.url} level="M" marginSize={1} className="h-auto w-full" />
+        </div>
+        <p className="text-muted-foreground text-center text-xs">
+          Vale até {estado.expira.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. Depois disso o arquivo
+          cifrado é apagado sozinho.
+        </p>
+        <div className="flex justify-center">
+          <BotoesLink url={estado.url} />
+        </div>
+      </div>
+    )
+  return (
+    <div className="space-y-3">
+      <div className="bg-muted/40 space-y-2 rounded-xl border p-4 text-sm">
+        <p className="flex items-center gap-2 font-medium">
+          <ShieldCheck className="size-4 text-emerald-600" /> Como funciona
+        </p>
+        <ol className="text-muted-foreground list-decimal space-y-1 pl-5 text-xs leading-relaxed">
+          <li>Os dados são criptografados aqui, neste navegador (AES-256), com uma chave nova.</li>
+          <li>
+            Só o arquivo cifrado vai para o <b className="text-foreground">ntfy.sh</b>, um serviço open source que o apaga em até{' '}
+            {VALIDADE_HORAS} horas.
+          </li>
+          <li>A chave vai só no QR Code. Sem ela, o arquivo guardado é ilegível.</li>
+        </ol>
+        <p className="text-muted-foreground text-xs">
+          Diferente do QR único e da sequência, aqui os dados saem do aparelho, ainda que cifrados. Use se preferir um QR
+          pequeno e rápido de ler.
+        </p>
+      </div>
+      {estado.s === 'erro' && <p className="text-destructive text-sm">{estado.msg}</p>}
+      <Button className="w-full" onClick={gerarLink} disabled={estado.s === 'enviando'}>
+        {estado.s === 'enviando' ? <Loader2 className="animate-spin" /> : <Lock />}
+        {estado.s === 'enviando' ? 'Criptografando e enviando…' : 'Criptografar e gerar link curto'}
+      </Button>
+    </div>
+  )
+}
+
+function BotoesLink({ url }: { url: string }) {
+  const [copiado, setCopiado] = useState(false)
+  return (
+    <div className="flex gap-2">
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={async () => {
+          await navigator.clipboard.writeText(url)
+          setCopiado(true)
+          setTimeout(() => setCopiado(false), 1500)
+        }}
+      >
+        <Copy /> {copiado ? 'Copiado!' : 'Copiar link'}
+      </Button>
+      <Button variant="ghost" size="sm" asChild>
+        <a href={url} target="_blank" rel="noreferrer">
+          <ExternalLink /> Abrir aqui
+        </a>
+      </Button>
     </div>
   )
 }

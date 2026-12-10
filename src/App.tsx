@@ -14,7 +14,7 @@ export default function App() {
         <ReceberPage hash={hash} />
       </Suspense>
     )
-  if (rota.startsWith('/export'))
+  if (rota.startsWith('/export') || rota === '/e' || rota === '/l')
     return (
       <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Carregando…</p>}>
         <ExportPage hash={hash} />

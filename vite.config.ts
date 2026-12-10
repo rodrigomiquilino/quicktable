@@ -16,7 +16,8 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  "connect-src 'self'",
+  // única exceção: o link curto opcional envia só dados CIFRADOS ao ntfy.sh (ver src/lib/linkCurto.ts)
+  "connect-src 'self' https://ntfy.sh",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'none'",

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Column, ColumnDef, FilterFn, RowData } from '@tanstack/react-table'
 
 declare module '@tanstack/react-table' {
@@ -252,4 +253,32 @@ export function colunasDetalhadas(o: OpcoesColunas): Col[] {
       enableGlobalFilter: false,
     })
   return comMeta(cols)
+}
+
+/** Coluna da tabela interna (as saídas que aparecem ao expandir um grupo). */
+export interface ColunaInterna {
+  id: string
+  rotulo: string
+  essencial: boolean
+  direita?: boolean
+  render: (r: RegistroAdaptado) => ReactNode
+}
+
+/**
+ * Colunas das saídas dentro de cada grupo. Usam os mesmos ids do modo Detalhado,
+ * então a escolha feita aqui vale também para ele (e vice-versa).
+ */
+export function colunasInternas(o: OpcoesColunas): ColunaInterna[] {
+  const cols: ColunaInterna[] = []
+  const add = (id: string, render: ColunaInterna['render'], direita = false) =>
+    cols.push({ id, rotulo: rotuloColuna(id), essencial: ESSENCIAIS.has(id), direita, render })
+  if (o.temCodigo) add('codigo', (r) => r.codigo)
+  add('nome', (r) => r.nome)
+  add('quantidade', (r) => <span className="tabular-nums">{formatarNumero(r.quantidade)}</span>, true)
+  if (o.temLote) add('lote', (r) => r.lote || '—')
+  if (o.temValidade) add('validade', (r) => <BadgeValidade validade={r.validade} />)
+  for (const d of o.dimensoes) add(`d:${d}`, (r) => valorChave(r, d))
+  for (const c of o.numericas)
+    add(`n:${c}`, (r) => <span className="tabular-nums">{formatarNumero(typeof r.campos[c] === 'number' ? (r.campos[c] as number) : 0)}</span>, true)
+  return cols
 }
