@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react'
 import { cn } from '@/lib/utils'
 
 export const REPO = 'https://github.com/rodrigomiquilino/quicktable'
-const AUTOR = { nome: 'Rodrigo Miquilino', github: 'https://github.com/rodrigomiquilino', linkedin: '' }
+const AUTOR = { nome: 'Rodrigo Miquilino', github: 'https://github.com/rodrigomiquilino', linkedin: 'https://www.linkedin.com/in/rodrigomiquilino/' }
 
 const IconeGithub = (p: ComponentProps<'svg'>) => (
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden {...p}>

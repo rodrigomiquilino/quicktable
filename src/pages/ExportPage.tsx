@@ -5,6 +5,7 @@ import { PaginaMovel } from '@/components/PaginaMovel'
 import { ResultadoDownload } from '@/components/ResultadoDownload'
 import type { DadosExportacao } from '@/lib/exporters'
 import { decodificarPayload, desempacotar, lerParametrosHash } from '@/lib/qr'
+import { receber } from '@/lib/linkCurto'
 
 type Resultado = { ok: true; nome: string; dados: DadosExportacao } | { ok: false; erro: string } | null
 
@@ -17,6 +18,7 @@ const nomePadrao = () => {
 /**
  * Aberta pelo QR Code (link único) no celular.
  *  #/e?f=x|c&z=<dados>          formato compacto (colunar + deflate)
+ *  #/l?f=x|c&u=<id>&k=<chave>  link curto: arquivo cifrado no ntfy.sh, chave só no link
  *  #/export?f=xlsx|csv&d=<...>  formato antigo (lz-string), mantido para links já gerados
  */
 export default function ExportPage({ hash }: { hash: string }) {
@@ -29,6 +31,7 @@ export default function ExportPage({ hash }: { hash: string }) {
     const ler = async (): Promise<Resultado> => {
       try {
         if (params.z) return { ok: true, nome: nomePadrao(), dados: await desempacotar(params.z) }
+        if (params.u && params.k) return { ok: true, nome: nomePadrao(), dados: await receber(params.u, params.k) }
         if (params.d) {
           const p = decodificarPayload(params.d)
           return { ok: true, nome: p.n || 'consolidado', dados: { cabecalhos: p.c, linhas: p.l } }
@@ -46,15 +49,15 @@ export default function ExportPage({ hash }: { hash: string }) {
 
   // tira os dados da barra de endereço depois de lidos
   useEffect(() => {
-    if (resultado && (params.d || params.z)) history.replaceState(null, '', `${location.pathname}#/export?f=${formato}`)
-  }, [resultado, params.d, params.z, formato])
+    if (resultado && (params.d || params.z || params.k)) history.replaceState(null, '', `${location.pathname}#/export?f=${formato}`)
+  }, [resultado, params.d, params.z, params.k, formato])
 
-  if (!resultado) return <PaginaMovel><p className="text-muted-foreground p-6 text-center text-sm">Lendo os dados…</p></PaginaMovel>
+  if (!resultado) return <PaginaMovel><p className="text-muted-foreground p-6 text-center text-sm">Abrindo os dados…</p></PaginaMovel>
 
   return (
     <PaginaMovel>
       {resultado.ok ? (
-        <ResultadoDownload dados={resultado.dados} nome={resultado.nome} formato={formato} />
+        <ResultadoDownload dados={resultado.dados} nome={resultado.nome} formato={formato} cifrado={!!params.k} />
       ) : (
         <Card>
           <CardHeader>

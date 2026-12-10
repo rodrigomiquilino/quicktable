@@ -83,3 +83,31 @@ describe('link compacto (v2)', () => {
     await expect(desempacotar(z.slice(0, z.length / 2))).rejects.toThrow()
   })
 })
+
+describe('link curto criptografado', () => {
+  it('cifra, "envia", baixa e decifra sem expor os dados', async () => {
+    const { enviar, receber } = await import('./linkCurto')
+    const d = { cabecalhos: ['Nome', 'Qtd'], linhas: [['Dipirona', 10], ['Paracetamol', 4]] }
+    const guardado = new Map<string, Uint8Array>()
+    const original = globalThis.fetch
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        guardado.set('abc.bin', init.body as Uint8Array)
+        return new Response(JSON.stringify({ attachment: { url: 'https://ntfy.sh/file/abc.bin', expires: 1 } }))
+      }
+      const b = guardado.get(String(url).split('/file/')[1])
+      return b ? new Response(b) : new Response('', { status: 404 })
+    }) as typeof fetch
+    try {
+      const { id, segredo } = await enviar(d)
+      expect(id).toBe('abc.bin')
+      // o que foi enviado não contém o texto original
+      expect(new TextDecoder().decode(guardado.get(id))).not.toContain('Dipirona')
+      expect(await receber(id, segredo)).toEqual(d)
+      await expect(receber(id, segredo.replace(/^./, (c) => (c === 'A' ? 'B' : 'A')))).rejects.toThrow()
+      await expect(receber('sumiu.bin', segredo)).rejects.toThrow(/expirou/)
+    } finally {
+      globalThis.fetch = original
+    }
+  })
+})
