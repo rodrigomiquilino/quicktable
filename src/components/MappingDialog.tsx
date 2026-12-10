@@ -82,13 +82,13 @@ export function MappingDialog({ fontes, brutos, onAplicar, onCabecalho, onRestau
       <DialogTrigger asChild>
         {trigger ?? (
         <Button variant="outline">
-          <Columns3 /> Ajustar colunas
+          <Columns3 /> Mapeamento das colunas
         </Button>
         )}
       </DialogTrigger>
       <DialogContent className="sm:max-w-4xl">
         <DialogHeader>
-          <DialogTitle>Ajustar colunas</DialogTitle>
+          <DialogTitle>Mapeamento das colunas</DialogTitle>
           <DialogDescription>
             Confira o que o sistema detectou e corrija o papel de cada coluna. Todas as colunas continuam preservadas nos
             dados.

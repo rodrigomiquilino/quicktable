@@ -23,28 +23,33 @@ O quickTable é isso.
 
 **📥 Importa e entende a planilha.** Aceita `.xlsx`, `.xls` e `.csv`, inclusive CSV com `;` exportado pelo Excel em português e arquivo em Windows-1252. Ele encontra a linha de cabeçalho real, ignorando títulos, metadados, linhas em branco e o "Total geral" do rodapé, e descobre sozinho qual coluna é código, medicamento, quantidade, lote, validade e quais são dimensões (setor, unidade, usuário…).
 
-**🧮 Consolida de forma dinâmica.** É só marcar por quais colunas agrupar. A tabela soma as quantidades, conta os movimentos, lista os lotes e mostra a próxima validade. Cada linha expande e mostra as saídas individuais que formam aquele total. Dá para importar vários arquivos de uma vez e consolidar tudo junto.
+**🧮 Consolida de forma dinâmica.** É só escolher por quais colunas agrupar, e em que ordem. A tabela soma as quantidades, conta os movimentos, lista os lotes e mostra a próxima validade. Cada linha expande e mostra as saídas individuais que formam aquele total. Dá para importar vários arquivos de uma vez e consolidar tudo junto.
 
 **✅ Confere os números.** Quando o relatório traz uma linha de total, o app compara com a soma que ele mesmo calculou e mostra **total confere**, ou avisa se algo não bate. Quantidades ilegíveis não somem em silêncio: elas geram aviso.
 
-**🛠️ Deixa você corrigir.** Se o relatório vier com uma coluna que ele não reconhece, o botão *Ajustar colunas* mostra o que foi detectado, com exemplos de cada coluna, e deixa trocar o papel de qualquer uma. Esse ajuste pode ficar lembrado para o próximo relatório com o mesmo cabeçalho.
+**🎛️ Um painel só para personalizar a visão.** Agrupamentos (com ordem), filtros por valor com busca e contagem, e quais colunas aparecem: tudo no mesmo lugar, que no computador abre na lateral e no celular sobe de baixo, como num app. A exportação segue exatamente as colunas que estão na tela.
 
-**📤 Exporta em .xlsx ou .csv**, respeitando o filtro, a busca e a ordenação que estão na tela.
+<p align="center"><img src="docs/painel.png" width="720" alt="Painel de personalização com filtros por valor" /></p>
 
-**📱 Manda para o celular por QR Code.** Os dados vão compactados dentro do próprio link. Ao escanear, o celular abre a página e o download começa sozinho.
+**🛠️ Deixa você corrigir.** Se o relatório vier com uma coluna que ele não reconhece, o botão *Mapeamento* mostra o que foi detectado, com exemplos de cada coluna, e deixa trocar o papel de qualquer uma. Esse ajuste pode ficar lembrado para o próximo relatório com o mesmo cabeçalho.
+
+**📤 Exporta em .xlsx ou .csv**, respeitando as colunas visíveis, o filtro, a busca e a ordenação que estão na tela.
+
+**📱 Manda para o celular por QR Code, de qualquer tamanho.** Quando a planilha é pequena, os dados vão compactados dentro do próprio link: escaneou, baixou. Quando é grande demais para um QR só, o app mostra uma **sequência animada de QR Codes**. O celular abre o receptor, aponta a câmera para a tela e vai juntando os quadros, em qualquer ordem, até completar. Os que faltarem aparecem de novo na próxima volta, e uma verificação no final garante que nada chegou corrompido. Testei com 1.500 linhas: 24 quadros, uns 5 segundos.
 
 <p align="center"><img src="docs/qrcode.png" width="420" alt="QR Code para baixar no celular" /> <img src="docs/celular.png" width="220" alt="Página de download no celular" /></p>
+<p align="center"><img src="docs/qr-sequencia.png" width="520" alt="Sequência animada de QR Codes para planilhas grandes" /></p>
 
 **📲 Funciona como app no celular.** Dá para instalar na tela inicial (Android e iPhone), abre em tela cheia e funciona sem internet. No celular, a tabela vira uma lista de cartões, que se expandem num toque, e as ações ficam numa barra inferior ao alcance do polegar.
 
-<p align="center"><img src="docs/app-celular.png" width="260" alt="quickTable no celular" /> <img src="docs/app-celular-colunas.png" width="260" alt="Ajuste de colunas no celular" /></p>
+<p align="center"><img src="docs/app-celular.png" width="260" alt="quickTable no celular" /> <img src="docs/app-celular-colunas.png" width="260" alt="Escolha de colunas no celular, no tema escuro" /></p>
 
 ## Privacidade em primeiro lugar
 
 Relatórios de dispensação têm informação sensível. Por isso, desde o início, eu tomei algumas decisões:
 
 - **Nada sai do navegador.** Não existe backend, login, cookie, analytics nem script de terceiros. O site publicado tem uma *Content Security Policy* (`connect-src 'self'`), então o próprio navegador bloqueia qualquer tentativa de enviar dados para fora, até mesmo uma vinda de uma dependência.
-- **O QR Code não passa pelo servidor.** Os dados ficam depois do `#` do link, e essa parte nunca é enviada ao GitHub Pages. Depois de lidos no celular, eles são apagados da barra de endereço.
+- **O QR Code não passa pelo servidor.** No QR único, os dados ficam depois do `#` do link, e essa parte nunca é enviada ao GitHub Pages; depois de lidos no celular, eles são apagados da barra de endereço. Na sequência animada, os dados vão direto da tela para a câmera: o link do receptor não carrega dado nenhum, e a imagem da câmera é lida só no aparelho.
 - **Nada fica guardado.** As planilhas só existem na memória da aba. O único dado salvo é o ajuste de colunas, quando você pede, e mesmo assim só com nomes de colunas, nunca valores. Um botão apaga tudo.
 - **O leitor de planilhas roda isolado** num Web Worker descartável, com tempo limite e limite de tamanho.
 - **O modo offline guarda só o próprio app** (HTML, JS, ícones), nunca as suas planilhas, que são lidas do aparelho e não baixadas.
@@ -57,8 +62,8 @@ Relatórios de dispensação têm informação sensível. Por isso, desde o iní
 | Interface | React 19, TypeScript, Tailwind CSS v4, componentes shadcn/ui (Radix) |
 | Tabela | TanStack Table v8: ordenação, busca, paginação e linhas expansíveis |
 | Planilhas | SheetJS, lendo num Web Worker |
-| QR Code | `qrcode.react` + `lz-string` |
-| Testes | Vitest: 41 testes cobrindo inferência, números pt-BR, consolidação, CSV e QR Code |
+| QR Code | `qrcode.react`, compressão `deflate` nativa (com `lz-string` de reserva) e leitura pela câmera com `BarcodeDetector` ou `jsQR` |
+| Testes | Vitest: 56 testes cobrindo inferência, números pt-BR, consolidação, CSV e QR Code |
 | Deploy | GitHub Actions → GitHub Pages, com roteamento por hash (`#/export`) |
 
 Algumas partes de que eu gosto:
@@ -95,6 +100,8 @@ Na tela inicial há dois relatórios de exemplo para testar sem precisar de arqu
 - [x] Unificar dimensões equivalentes entre arquivos diferentes ("Unidade" e "Unidade de Saúde")
 - [x] Modo escuro
 - [x] Experiência de app no celular (PWA instalável e offline)
+- [x] QR Code para planilhas de qualquer tamanho (sequência animada)
+- [x] Painel para escolher agrupamentos, filtros e colunas
 - [ ] Gráfico de consumo por período
 - [ ] Alerta de estoque mínimo cruzando com relatório de saldo
 

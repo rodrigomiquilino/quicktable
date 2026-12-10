@@ -104,3 +104,27 @@ export const nomeArquivoExportacao = (modo: string) => {
   const p = (n: number) => String(n).padStart(2, '0')
   return `consolidado-${modo}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`
 }
+
+/** Coluna exportável (independe da TanStack Table, para facilitar testes). */
+export interface ColunaExport {
+  rotulo: string
+  essencial?: boolean
+  valor: (linha: number) => unknown
+}
+
+/** Monta a exportação a partir das colunas visíveis na tela, na ordem em que aparecem. */
+export function exportarColunas(colunas: ColunaExport[], nLinhas: number, compacto = false): DadosExportacao {
+  const todas = colunas.filter((c) => c.rotulo)
+  const essenciais = todas.filter((c) => c.essencial)
+  // se o usuário ocultou todas as essenciais, o modo compacto usa o que estiver visível
+  const cols = compacto && essenciais.length ? essenciais : todas
+  const norm = (v: unknown): Valor => {
+    if (typeof v === 'number') return v
+    if (Array.isArray(v)) return v.join(', ')
+    return v === null || v === undefined ? '' : String(v)
+  }
+  return {
+    cabecalhos: cols.map((c) => c.rotulo),
+    linhas: Array.from({ length: nLinhas }, (_, i) => cols.map((c) => norm(c.valor(i)))),
+  }
+}

@@ -11,14 +11,17 @@ import { cn } from '@/lib/utils'
 
 const MAX_DETALHE = 100
 
+/** Diz se uma coluna está visível (o painel "Colunas" também vale para os cartões). */
+type Ve = (id: string) => boolean
+
 /** Título e subtítulo do cartão: o nome em destaque e as demais chaves em linha menor. */
-function titulos(g: LinhaAgrupadaDinamica) {
+function titulos(g: LinhaAgrupadaDinamica, ve: Ve) {
   const chaves = g.chavesAgrupamento
   const principal = chaves.includes(CHAVE.nome) ? CHAVE.nome : chaves[chaves.length - 1]
   return {
     titulo: g.valoresAgrupamento[principal],
     sub: chaves
-      .filter((k) => k !== principal)
+      .filter((k) => k !== principal && ve(`g:${k}`))
       .map((k) => (k === CHAVE.codigo ? `Cód. ${g.valoresAgrupamento[k]}` : g.valoresAgrupamento[k]))
       .join(' · '),
   }
@@ -42,8 +45,10 @@ function LinhaDetalhe({ r, opcoes }: { r: RegistroAdaptado; opcoes: OpcoesColuna
   )
 }
 
-function CartaoGrupo({ g, aberto, alternar, opcoes }: { g: LinhaAgrupadaDinamica; aberto: boolean; alternar: () => void; opcoes: OpcoesColunas }) {
-  const { titulo, sub } = titulos(g)
+function CartaoGrupo({ g, aberto, alternar, opcoes, ve }: { g: LinhaAgrupadaDinamica; aberto: boolean; alternar: () => void; opcoes: OpcoesColunas; ve: Ve }) {
+  const { titulo, sub } = titulos(g, ve)
+  const lotes = ve('lotes') ? g.lotesResumo : []
+  const numericas = opcoes.numericas.filter((c) => ve(`t:${c}`))
   return (
     <li className="bg-card overflow-hidden rounded-xl border shadow-xs">
       <button className="flex w-full items-start gap-3 p-4 text-left active:bg-muted/60" onClick={alternar} aria-expanded={aberto}>
@@ -51,26 +56,26 @@ function CartaoGrupo({ g, aberto, alternar, opcoes }: { g: LinhaAgrupadaDinamica
           <p className="leading-snug font-medium break-words">{titulo}</p>
           {sub && <p className="text-muted-foreground truncate text-xs">{sub}</p>}
           <div className="flex flex-wrap items-center gap-1.5">
-            {g.validadesResumo[0] && <BadgeValidade validade={g.validadesResumo[0]} />}
-            {g.lotesResumo.slice(0, 2).map((l) => (
+            {ve('validades') && g.validadesResumo[0] && <BadgeValidade validade={g.validadesResumo[0]} />}
+            {lotes.slice(0, 2).map((l) => (
               <Badge key={l} variant="outline">
                 {l}
               </Badge>
             ))}
-            {g.lotesResumo.length > 2 && <Badge variant="secondary">+{g.lotesResumo.length - 2}</Badge>}
+            {lotes.length > 2 && <Badge variant="secondary">+{lotes.length - 2}</Badge>}
           </div>
         </div>
         <div className="flex shrink-0 flex-col items-end">
           <span className="text-xl font-semibold tabular-nums">{formatarNumero(g.quantidadeTotal)}</span>
-          <span className="text-muted-foreground text-xs">{g.totalMovimentos} mov.</span>
+          {ve('totalMovimentos') && <span className="text-muted-foreground text-xs">{g.totalMovimentos} mov.</span>}
           <ChevronDown className={cn('text-muted-foreground mt-1 size-4 transition-transform', aberto && 'rotate-180')} />
         </div>
       </button>
       {aberto && (
         <div className="bg-muted/40 border-t px-4">
-          {opcoes.numericas.length > 0 && (
+          {numericas.length > 0 && (
             <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 pt-3 text-xs">
-              {opcoes.numericas.map((c) => (
+              {numericas.map((c) => (
                 <span key={c}>
                   Σ {c}: <b className="text-foreground tabular-nums">{formatarNumero(g.totaisSecundarios[c] ?? 0)}</b>
                 </span>
@@ -91,20 +96,20 @@ function CartaoGrupo({ g, aberto, alternar, opcoes }: { g: LinhaAgrupadaDinamica
   )
 }
 
-function CartaoRegistro({ r, opcoes }: { r: RegistroAdaptado; opcoes: OpcoesColunas }) {
-  const dims = opcoes.dimensoes.filter((d) => d !== CHAVE.arquivo || opcoes.dimensoes.length > 1)
+function CartaoRegistro({ r, opcoes, ve }: { r: RegistroAdaptado; opcoes: OpcoesColunas; ve: Ve }) {
+  const dims = opcoes.dimensoes.filter((d) => (d !== CHAVE.arquivo || opcoes.dimensoes.length > 1) && ve(`d:${d}`))
   return (
     <li className="bg-card flex items-start gap-3 rounded-xl border p-4 shadow-xs">
       <div className="min-w-0 flex-1 space-y-1">
         <p className="leading-snug font-medium break-words">{r.nome || '—'}</p>
         <p className="text-muted-foreground text-xs">
-          {[r.codigo && `Cód. ${r.codigo}`, r.lote && `Lote ${r.lote}`].filter(Boolean).join(' · ')}
+          {[ve('codigo') && r.codigo && `Cód. ${r.codigo}`, ve('lote') && r.lote && `Lote ${r.lote}`].filter(Boolean).join(' · ')}
         </p>
         <p className="text-muted-foreground line-clamp-2 text-xs">{dims.map((d) => valorChave(r, d)).join(' · ')}</p>
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
         <span className="text-xl font-semibold tabular-nums">{formatarNumero(r.quantidade)}</span>
-        {r.validade && <BadgeValidade validade={r.validade} />}
+        {ve('validade') && r.validade && <BadgeValidade validade={r.validade} />}
       </div>
     </li>
   )
@@ -113,6 +118,8 @@ function CartaoRegistro({ r, opcoes }: { r: RegistroAdaptado; opcoes: OpcoesColu
 /** No celular a tabela vira uma lista de cartões, com ordenação por seletor (não há cabeçalho para tocar). */
 export function ListaMobile({ table, opcoes }: { table: TTable<Linha>; opcoes: OpcoesColunas }) {
   const linhas = table.getRowModel().rows
+  const visib = table.getState().columnVisibility
+  const ve: Ve = (id) => visib[id] !== false
   const ordenaveis = table.getAllLeafColumns().filter((c) => c.getCanSort())
   const sort = table.getState().sorting[0]
   const { pageIndex } = table.getState().pagination
@@ -157,9 +164,9 @@ export function ListaMobile({ table, opcoes }: { table: TTable<Linha>; opcoes: O
         <ul className="space-y-2">
           {linhas.map((row) =>
             isAgrupada(row.original) ? (
-              <CartaoGrupo key={row.id} g={row.original} aberto={row.getIsExpanded()} alternar={() => row.toggleExpanded()} opcoes={opcoes} />
+              <CartaoGrupo key={row.id} g={row.original} aberto={row.getIsExpanded()} alternar={() => row.toggleExpanded()} opcoes={opcoes} ve={ve} />
             ) : (
-              <CartaoRegistro key={row.id} r={row.original} opcoes={opcoes} />
+              <CartaoRegistro key={row.id} r={row.original} opcoes={opcoes} ve={ve} />
             ),
           )}
         </ul>
