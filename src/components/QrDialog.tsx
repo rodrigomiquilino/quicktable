@@ -1,14 +1,16 @@
-import type { ReactNode } from 'react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
-import { AlertTriangle, Copy, ExternalLink, QrCode } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Copy, ExternalLink, Film, Link2, Pause, Play, QrCode, Smartphone } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { DadosExportacao } from '@/lib/exporters'
-import { avaliarTamanho, codificarPayload, LIMITE_MAXIMO, LIMITE_SEGURO, montarUrlExport, urlBase } from '@/lib/qr'
+import { formatarNumero } from '@/lib/normalize'
+import { avaliarTamanho, codificarPayload, montarUrlExport, urlBase } from '@/lib/qr'
+import { gerarQuadros } from '@/lib/transfer'
+import { cn } from '@/lib/utils'
 
 interface Props {
   /** gera os dados da visão atual; compacto = só colunas essenciais */
@@ -18,43 +20,76 @@ interface Props {
   trigger?: ReactNode
 }
 
+type Modo = 'link' | 'sequencia'
+
+const VELOCIDADES = { lenta: 3, normal: 5, rapida: 8 } as const
+const DENSIDADES = { leve: 450, media: 700, densa: 1000 } as const
+
+/** QR único (link) para dados pequenos; sequência animada para qualquer tamanho. */
 export function QrDialog({ gerar, nomeArquivo, disabled, trigger }: Props) {
   const [aberto, setAberto] = useState(false)
   const [formato, setFormato] = useState<'xlsx' | 'csv'>('xlsx')
   const [compacto, setCompacto] = useState(false)
-  const [copiado, setCopiado] = useState(false)
+  const [escolha, setEscolha] = useState<Modo | null>(null)
 
-  const { url, linhas } = useMemo(() => {
-    if (!aberto) return { url: '', linhas: 0 }
-    const d = gerar(compacto)
-    return { url: montarUrlExport(urlBase(), codificarPayload(d, nomeArquivo), formato), linhas: d.linhas.length }
-  }, [aberto, gerar, compacto, formato, nomeArquivo])
-
-  const nivel = avaliarTamanho(url)
+  const dados = useMemo(() => (aberto ? gerar(compacto) : null), [aberto, gerar, compacto])
+  const url = useMemo(
+    () => (dados ? montarUrlExport(urlBase(), codificarPayload(dados, nomeArquivo), formato) : ''),
+    [dados, nomeArquivo, formato],
+  )
+  const cabeEmUm = avaliarTamanho(url) === 'ok'
+  // automático: link quando cabe com folga; senão, sequência
+  const modo: Modo = escolha ?? (cabeEmUm ? 'link' : 'sequencia')
   const local = /^(localhost|127\.|192\.168\.|10\.)/.test(window.location.hostname)
-  const pct = Math.min(100, (url.length / LIMITE_MAXIMO) * 100)
 
   return (
-    <Dialog open={aberto} onOpenChange={setAberto}>
+    <Dialog
+      open={aberto}
+      onOpenChange={(v) => {
+        setAberto(v)
+        if (!v) setEscolha(null)
+      }}
+    >
       <DialogTrigger asChild>
         {trigger ?? (
-        <Button variant="outline" disabled={disabled}>
-          <QrCode /> QR Code
-        </Button>
+          <Button variant="outline" disabled={disabled}>
+            <QrCode /> QR Code
+          </Button>
         )}
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Baixar no celular</DialogTitle>
+          <DialogTitle>Levar para o celular</DialogTitle>
           <DialogDescription>
-            Aponte a câmera para o QR Code. A página abre no celular e inicia o download com os dados da visão atual (
-            {linhas} linha(s)). Nada é enviado a servidores: os dados viajam dentro do link.
+            {formatarNumero(dados?.linhas.length ?? 0)} linha(s) da visão atual. Os dados vão direto da tela para a câmera:
+            nada passa por servidor.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="bg-muted grid grid-cols-2 rounded-lg p-1" role="tablist">
+          {(
+            [
+              ['link', Link2, 'QR único'],
+              ['sequencia', Film, 'Sequência'],
+            ] as const
+          ).map(([m, Icone, rotulo]) => (
+            <Button
+              key={m}
+              role="tab"
+              size="sm"
+              aria-selected={modo === m}
+              variant={modo === m ? 'default' : 'ghost'}
+              className={cn('h-9', modo !== m && 'text-muted-foreground')}
+              onClick={() => setEscolha(m)}
+            >
+              <Icone /> {rotulo}
+            </Button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Select value={formato} onValueChange={(v) => setFormato(v as 'xlsx' | 'csv')}>
-            <SelectTrigger size="sm" className="w-28">
+            <SelectTrigger size="sm" className="w-24">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -64,77 +99,176 @@ export function QrDialog({ gerar, nomeArquivo, disabled, trigger }: Props) {
           </Select>
           <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={compacto} onCheckedChange={(v) => setCompacto(v === true)} />
-            Só colunas essenciais (QR menor)
+            Só colunas essenciais
           </label>
         </div>
 
-        <div className="space-y-1">
-          <div className="flex justify-between text-xs">
-            <span>Tamanho do link</span>
-            <span className="tabular-nums">
-              {url.length} / {LIMITE_SEGURO} caracteres recomendados
-            </span>
-          </div>
-          <div className="bg-muted h-2 overflow-hidden rounded">
-            <div
-              className={
-                nivel === 'ok' ? 'h-full bg-emerald-500' : nivel === 'alerta' ? 'bg-warning h-full' : 'bg-destructive h-full'
-              }
-              style={{ width: `${pct}%` }}
-            />
-          </div>
-        </div>
-
-        {nivel === 'excedido' ? (
-          <div className="border-destructive/40 bg-destructive/5 text-destructive flex gap-2 rounded-md border p-3 text-sm">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-            <p>
-              Dados demais para um QR Code ({url.length} caracteres; máximo {LIMITE_MAXIMO}). Filtre ou agrupe mais
-              (ex.: só por Nome), marque “Só colunas essenciais”, ou use o download direto (.xlsx / .csv).
-            </p>
-          </div>
+        {modo === 'link' ? (
+          <QrLink url={url} cabeEmUm={cabeEmUm} onSequencia={() => setEscolha('sequencia')} />
         ) : (
-          <>
-            {nivel === 'alerta' && (
-              <div className="border-warning/50 bg-warning/10 flex gap-2 rounded-md border p-3 text-sm">
-                <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-                <p>QR Code denso: algumas câmeras podem ter dificuldade. Aproxime o celular ou reduza os dados.</p>
-              </div>
-            )}
-            <div className="flex justify-center rounded-md bg-white p-4">
-              <QRCodeSVG value={url} size={nivel === 'ok' ? 256 : 320} level={nivel === 'ok' ? 'M' : 'L'} marginSize={2} />
-            </div>
-          </>
+          dados && <QrSequencia dados={dados} nome={nomeArquivo} formato={formato} />
         )}
 
         {local && (
           <p className="text-muted-foreground text-xs">
-            <Badge variant="warning">atenção</Badge> Você está em um endereço local ({window.location.hostname}); o celular
-            só abrirá o link se estiver na mesma rede. No GitHub Pages funciona de qualquer lugar.
+            <Badge variant="warning">atenção</Badge> Endereço local ({window.location.hostname}): o celular só abre se
+            estiver na mesma rede. No GitHub Pages funciona de qualquer lugar.
           </p>
-        )}
-
-        {nivel !== 'excedido' && (
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={async () => {
-                await navigator.clipboard.writeText(url)
-                setCopiado(true)
-                setTimeout(() => setCopiado(false), 1500)
-              }}
-            >
-              <Copy /> {copiado ? 'Copiado!' : 'Copiar link'}
-            </Button>
-            <Button variant="ghost" size="sm" asChild>
-              <a href={url} target="_blank" rel="noreferrer">
-                <ExternalLink /> Abrir aqui
-              </a>
-            </Button>
-          </div>
         )}
       </DialogContent>
     </Dialog>
+  )
+}
+
+function QrLink({ url, cabeEmUm, onSequencia }: { url: string; cabeEmUm: boolean; onSequencia: () => void }) {
+  const [copiado, setCopiado] = useState(false)
+  const nivel = avaliarTamanho(url)
+  if (nivel === 'excedido')
+    return (
+      <div className="bg-muted/50 space-y-3 rounded-xl border p-4 text-sm">
+        <p>
+          Estes dados não cabem num QR Code só. Use a <b>sequência</b>: o celular lê vários QR Codes seguidos pela câmera,
+          sem limite de tamanho.
+        </p>
+        <Button className="w-full" onClick={onSequencia}>
+          <Film /> Usar sequência
+        </Button>
+      </div>
+    )
+  return (
+    <div className="space-y-3">
+      <p className="text-muted-foreground text-sm">Aponte a câmera do celular: o link abre e o download começa sozinho.</p>
+      <div className="mx-auto w-full max-w-[18rem] rounded-xl bg-white p-3">
+        <QRCodeSVG value={url} level={cabeEmUm ? 'M' : 'L'} marginSize={1} className="h-auto w-full" />
+      </div>
+      {!cabeEmUm && (
+        <p className="text-muted-foreground text-xs">
+          QR denso: se a câmera tiver dificuldade, use a{' '}
+          <button className="underline" onClick={onSequencia}>
+            sequência
+          </button>
+          .
+        </p>
+      )}
+      <div className="flex gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={async () => {
+            await navigator.clipboard.writeText(url)
+            setCopiado(true)
+            setTimeout(() => setCopiado(false), 1500)
+          }}
+        >
+          <Copy /> {copiado ? 'Copiado!' : 'Copiar link'}
+        </Button>
+        <Button variant="ghost" size="sm" asChild>
+          <a href={url} target="_blank" rel="noreferrer">
+            <ExternalLink /> Abrir aqui
+          </a>
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function QrSequencia({ dados, nome, formato }: { dados: DadosExportacao; nome: string; formato: 'xlsx' | 'csv' }) {
+  const [passo, setPasso] = useState<1 | 2>(1)
+  const [velocidade, setVelocidade] = useState<keyof typeof VELOCIDADES>('normal')
+  const [densidade, setDensidade] = useState<keyof typeof DENSIDADES>('media')
+  const [quadros, setQuadros] = useState<string[]>([])
+  const [atual, setAtual] = useState(0)
+  const [pausado, setPausado] = useState(false)
+
+  useEffect(() => {
+    let vivo = true
+    gerarQuadros(dados, nome, DENSIDADES[densidade]).then((q) => {
+      if (!vivo) return
+      setQuadros(q)
+      setAtual(0)
+    })
+    return () => {
+      vivo = false
+    }
+  }, [dados, nome, densidade])
+
+  useEffect(() => {
+    if (passo !== 2 || pausado || quadros.length < 2) return
+    const t = setInterval(() => setAtual((a) => (a + 1) % quadros.length), 1000 / VELOCIDADES[velocidade])
+    return () => clearInterval(t)
+  }, [passo, pausado, quadros.length, velocidade])
+
+  const segundos = Math.ceil(quadros.length / VELOCIDADES[velocidade])
+
+  if (passo === 1)
+    return (
+      <div className="space-y-3">
+        <ol className="text-muted-foreground list-decimal space-y-1 pl-5 text-sm">
+          <li>
+            No celular, leia este QR Code para abrir o <b className="text-foreground">receptor</b> e toque em “Abrir câmera”.
+          </li>
+          <li>Depois, avance para mostrar a sequência e aponte a câmera para ela.</li>
+        </ol>
+        <div className="mx-auto w-full max-w-[14rem] rounded-xl bg-white p-3">
+          <QRCodeSVG value={`${urlBase()}#/receber?f=${formato}`} level="M" marginSize={1} className="h-auto w-full" />
+        </div>
+        <Button className="w-full" onClick={() => setPasso(2)} disabled={!quadros.length}>
+          <Smartphone /> Celular pronto, mostrar sequência <ArrowRight />
+        </Button>
+        <p className="text-muted-foreground text-center text-xs">
+          {quadros.length ? `${quadros.length} quadros · cerca de ${segundos}s por volta` : 'Preparando…'}
+        </p>
+      </div>
+    )
+
+  return (
+    <div className="space-y-3">
+      <div className="mx-auto w-full max-w-[min(26rem,52svh)] rounded-xl bg-white p-2 sm:p-3">
+        {quadros[atual] && <QRCodeSVG value={quadros[atual]} level="L" marginSize={2} className="h-auto w-full" />}
+      </div>
+      <div className="space-y-1">
+        <div className="flex justify-between text-xs">
+          <span>
+            Quadro {atual + 1} de {quadros.length}
+          </span>
+          <span className="text-muted-foreground">~{segundos}s por volta · repete até o celular completar</span>
+        </div>
+        <div className="bg-muted h-1.5 overflow-hidden rounded-full">
+          <div className="bg-primary h-full" style={{ width: `${((atual + 1) / Math.max(1, quadros.length)) * 100}%` }} />
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="outline" size="sm" onClick={() => setPasso(1)}>
+          <ArrowLeft /> Voltar
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => setPausado((p) => !p)}>
+          {pausado ? <Play /> : <Pause />} {pausado ? 'Continuar' : 'Pausar'}
+        </Button>
+        <Select value={velocidade} onValueChange={(v) => setVelocidade(v as keyof typeof VELOCIDADES)}>
+          <SelectTrigger size="sm" className="w-full" aria-label="Velocidade">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="lenta">Velocidade: lenta</SelectItem>
+            <SelectItem value="normal">Velocidade: normal</SelectItem>
+            <SelectItem value="rapida">Velocidade: rápida</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={densidade} onValueChange={(v) => setDensidade(v as keyof typeof DENSIDADES)}>
+          <SelectTrigger size="sm" className="w-full" aria-label="Densidade do QR">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="leve">QR leve</SelectItem>
+            <SelectItem value="media">QR médio</SelectItem>
+            <SelectItem value="densa">QR denso</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <p className="text-muted-foreground text-xs">
+        Se a câmera não estiver captando, use “Lenta” e “QR leve”. Se estiver indo bem, “Rápida” e “QR denso” terminam
+        mais rápido.
+      </p>
+    </div>
   )
 }
