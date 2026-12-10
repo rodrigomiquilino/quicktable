@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { type ColunaInterna, type Linha, type OpcoesColunas } from './columns'
+import { type ColunaInterna, type Linha } from './columns'
 import { cn } from '@/lib/utils'
 import { formatarNumero } from '@/lib/normalize'
 import { isAgrupada, type RegistroAdaptado } from '@/lib/types'
@@ -45,7 +45,7 @@ function Detalhe({ subRows, internas }: { subRows: RegistroAdaptado[]; internas:
   )
 }
 
-export function DataTable({ table, internas }: { table: TTable<Linha>; opcoes: OpcoesColunas; internas: ColunaInterna[] }) {
+export function DataTable({ table, internas }: { table: TTable<Linha>; internas: ColunaInterna[] }) {
   const linhas = table.getRowModel().rows
   const nCols = table.getVisibleLeafColumns().length
   const { pageIndex, pageSize } = table.getState().pagination

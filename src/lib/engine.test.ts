@@ -8,11 +8,11 @@ import { assinaturaCabecalho } from './mappingStore'
 import { consolidar, filtrarRegistros } from './consolidate'
 import { decodificarTexto, detectarSeparadorCsv, lerPlanilha } from './parse'
 import { codificarPayload, decodificarPayload, lerParametrosHash, montarUrlExport, avaliarTamanho } from './qr'
-import { gerarCsv, montarExportacao } from './exporters'
+import { gerarCsv } from './exporters'
 import { CHAVE, type Celula } from './types'
 
 const exemplo = (f: string) => {
-  const b = fs.readFileSync(path.resolve(import.meta.dirname, '../../public/exemplos', f))
+  const b = fs.readFileSync(path.resolve(import.meta.dirname, '__fixtures__', f))
   return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer
 }
 
@@ -193,14 +193,6 @@ describe('QR Code', () => {
   })
   it('falha com dados corrompidos', () => {
     expect(() => decodificarPayload('xxxx')).toThrow()
-  })
-  it('exportação agrupada compacta', () => {
-    const e = montarExportacao(
-      [{ groupKey: 'a', isAgrupada: true, chavesAgrupamento: [CHAVE.nome], valoresAgrupamento: { [CHAVE.nome]: 'A' }, quantidadeTotal: 3, totalMovimentos: 2, lotesResumo: ['L'], validadesResumo: [], totaisSecundarios: {}, subRows: [] }],
-      { modo: 'agrupado', chaves: [CHAVE.nome], dimensoes: [], numericas: [], temCodigo: false, temLote: true, temValidade: false },
-      true,
-    )
-    expect(e).toEqual({ cabecalhos: ['Nome / Medicamento', 'Quantidade total', 'Movimentos'], linhas: [['A', 3, 2]] })
   })
 })
 

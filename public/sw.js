@@ -1,7 +1,7 @@
 /*
  * Service worker do quickTable: só deixa o app abrir sem internet.
  *
- * - Guarda apenas os arquivos do próprio app (HTML, JS, CSS, ícones, exemplos fictícios).
+ * - Guarda apenas os arquivos do próprio app (HTML, JS, CSS, ícones).
  * - As planilhas do usuário nunca passam por aqui: elas são lidas do aparelho, não baixadas.
  * - Rede primeiro: com internet, sempre pega a versão mais nova; o cache só entra offline.
  */

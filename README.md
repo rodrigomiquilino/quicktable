@@ -35,12 +35,11 @@ O quickTable é isso.
 
 **📤 Exporta em .xlsx ou .csv**, respeitando as colunas visíveis, o filtro, a busca e a ordenação que estão na tela.
 
-**📱 Manda para o celular por QR Code, de qualquer tamanho.** Quando a planilha é pequena, os dados vão compactados dentro do próprio link: escaneou, baixou. O link guarda os dados por coluna, com dicionário para valores repetidos e compressão `deflate`, o que deixa o QR uns 45% menor; se ainda assim não couber, o app manda só as colunas essenciais. Quando é grande demais para um QR só, o app mostra uma **sequência animada de QR Codes**. O celular abre o receptor, aponta a câmera para a tela e vai juntando os quadros, em qualquer ordem, até completar. Os que faltarem aparecem de novo na próxima volta, e uma verificação no final garante que nada chegou corrompido. Testei com 1.500 linhas: 24 quadros, uns 5 segundos.
+**📱 Manda para o celular por QR Code, de qualquer tamanho.** Quando a planilha é pequena, os dados vão compactados dentro do próprio link: escaneou, baixou. O link guarda os dados por coluna, com dicionário para valores repetidos e compressão `deflate`, o que deixa o QR uns 45% menor; se ainda assim não couber, o app manda só as colunas essenciais.
 
 Se preferir um QR pequeno e rápido de ler, existe também o **link curto criptografado**, que só é usado quando você pede. Os dados são criptografados no navegador com AES-256 e uma chave nova a cada envio. Só o arquivo cifrado vai para o [ntfy.sh](https://ntfy.sh), um serviço open source que o apaga em até 3 horas. A chave fica só no QR Code, depois do `#`, e nunca chega a servidor nenhum. Com isso, 1.500 linhas viram um link de pouco mais de 100 caracteres.
 
 <p align="center"><img src="docs/qrcode.png" width="420" alt="QR Code para baixar no celular" /> <img src="docs/celular.png" width="220" alt="Página de download no celular" /></p>
-<p align="center"><img src="docs/qr-sequencia.png" width="520" alt="Sequência animada de QR Codes para planilhas grandes" /></p>
 
 **📲 Funciona como app no celular.** Dá para instalar na tela inicial (Android e iPhone), abre em tela cheia e funciona sem internet. No celular, a tabela vira uma lista de cartões, que se expandem num toque, e as ações ficam numa barra inferior ao alcance do polegar.
 
@@ -51,11 +50,11 @@ Se preferir um QR pequeno e rápido de ler, existe também o **link curto cripto
 Relatórios de dispensação têm informação sensível. Por isso, desde o início, eu tomei algumas decisões:
 
 - **Nada sai do navegador.** Não existe backend, login, cookie, analytics nem script de terceiros. O site publicado tem uma *Content Security Policy* (`connect-src`), então o próprio navegador bloqueia qualquer tentativa de enviar dados para fora, até mesmo uma vinda de uma dependência. O único destino liberado além do próprio site é o `ntfy.sh`, usado só pelo link curto opcional e só com dados cifrados.
-- **O QR Code não passa pelo servidor.** No QR único, os dados ficam depois do `#` do link, e essa parte nunca é enviada ao GitHub Pages; depois de lidos no celular, eles são apagados da barra de endereço. Na sequência animada, os dados vão direto da tela para a câmera: o link do receptor não carrega dado nenhum, e a imagem da câmera é lida só no aparelho. A única exceção é o link curto, que é opcional: ele envia só os dados cifrados, e a *Content Security Policy* libera apenas `ntfy.sh` para isso.
+- **O QR Code não passa pelo servidor.** No QR único, os dados ficam depois do `#` do link, e essa parte nunca é enviada ao GitHub Pages; depois de lidos no celular, eles são apagados da barra de endereço. A única exceção é o link curto, que é opcional: ele envia só os dados cifrados, e a *Content Security Policy* libera apenas `ntfy.sh` para isso.
 - **Nada fica guardado.** As planilhas só existem na memória da aba. O único dado salvo é o ajuste de colunas, quando você pede, e mesmo assim só com nomes de colunas, nunca valores. Um botão apaga tudo.
 - **O leitor de planilhas roda isolado** num Web Worker descartável, com tempo limite e limite de tamanho.
 - **O modo offline guarda só o próprio app** (HTML, JS, ícones), nunca as suas planilhas, que são lidas do aparelho e não baixadas.
-- **Os exemplos do repositório são fictícios**, gerados por script.
+- **As planilhas usadas nos testes são fictícias**, geradas por script, e não são publicadas no site.
 
 ## Como foi construído
 
@@ -64,8 +63,8 @@ Relatórios de dispensação têm informação sensível. Por isso, desde o iní
 | Interface | React 19, TypeScript, Tailwind CSS v4, componentes shadcn/ui (Radix) |
 | Tabela | TanStack Table v8: ordenação, busca, paginação e linhas expansíveis |
 | Planilhas | SheetJS, lendo num Web Worker |
-| QR Code | `qrcode.react`, compressão `deflate` nativa (com `lz-string` de reserva) e leitura pela câmera com `BarcodeDetector` ou `jsQR` |
-| Testes | Vitest: 56 testes cobrindo inferência, números pt-BR, consolidação, CSV e QR Code |
+| QR Code | `qrcode.react`, compressão `deflate` nativa (com `lz-string` de reserva) e link curto com AES-GCM (Web Crypto) |
+| Testes | Vitest: 55 testes cobrindo inferência, números pt-BR, consolidação, CSV e QR Code |
 | Deploy | GitHub Actions → GitHub Pages, com roteamento por hash (`#/export`) |
 
 Algumas partes de que eu gosto:
@@ -92,7 +91,7 @@ npm test           # testes
 npm run build      # versão de produção em dist/
 ```
 
-Na tela inicial há dois relatórios de exemplo para testar sem precisar de arquivo próprio:
+Os testes usam dois relatórios fictícios, em `src/lib/__fixtures__`:
 
 - um `.xlsx` com título, `Lote - Validade` numa coluna só e total no rodapé;
 - um `.csv` com `;`, em Windows-1252, com números `1.200` e colunas renomeadas.
@@ -102,7 +101,7 @@ Na tela inicial há dois relatórios de exemplo para testar sem precisar de arqu
 - [x] Unificar dimensões equivalentes entre arquivos diferentes ("Unidade" e "Unidade de Saúde")
 - [x] Modo escuro
 - [x] Experiência de app no celular (PWA instalável e offline)
-- [x] QR Code para planilhas de qualquer tamanho (sequência animada)
+- [x] QR Code para planilhas de qualquer tamanho (link curto criptografado)
 - [x] Painel para escolher agrupamentos, filtros e colunas
 - [ ] Gráfico de consumo por período
 - [ ] Alerta de estoque mínimo cruzando com relatório de saldo

@@ -37,7 +37,6 @@ import { apagarTudo, contarMappingsSalvos, esquecerMapping, salvarMapping } from
 import { formatarNumero } from '@/lib/normalize'
 import { CHAVE, isAgrupada, type FonteImportada, type PlanilhaBruta, type SchemaMapping } from '@/lib/types'
 
-const EXEMPLOS = ['saidas-farmacia-nov.xlsx', 'consumo-almoxarifado-dez.csv']
 // extensões + tipos MIME: ajuda o seletor de arquivos do Android/iOS a mostrar as planilhas
 const ACEITOS = '.xlsx,.xls,.csv,.txt,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
@@ -90,18 +89,6 @@ export default function HomePage() {
 
   const importarArquivos = (lista: FileList | File[]) =>
     importar([...lista].map((file) => ({ nome: file.name, ler: () => lerArquivo(file) })))
-
-  const carregarExemplo = (nome: string) =>
-    importar([
-      {
-        nome,
-        ler: async () => {
-          const r = await fetch(`${import.meta.env.BASE_URL}exemplos/${nome}`)
-          if (!r.ok) throw new Error(`HTTP ${r.status}`)
-          return lerArquivo(new File([await r.blob()], nome))
-        },
-      },
-    ])
 
   const atualizarFonte = (f: FonteImportada) => setFontes((fs) => fs.map((x) => (x.id === f.id ? f : x)))
   const remover = (id: string) => {
@@ -419,16 +406,6 @@ export default function HomePage() {
               <span className="text-base font-medium">{celular ? 'Toque para escolher as planilhas' : 'Clique para escolher ou arraste os arquivos aqui'}</span>
               <span className="text-muted-foreground text-xs">Você pode selecionar vários arquivos para consolidar juntos</span>
             </button>
-            <div className="space-y-2">
-              <p className="text-muted-foreground text-center text-sm">Ou teste com um exemplo fictício</p>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {EXEMPLOS.map((e) => (
-                  <Button key={e} variant="outline" className="h-11 justify-start" onClick={() => carregarExemplo(e)} disabled={carregando}>
-                    {e.endsWith('.csv') ? <FileText /> : <FileSpreadsheet />} <span className="truncate">{e}</span>
-                  </Button>
-                ))}
-              </div>
-            </div>
             <p className="text-muted-foreground flex items-center justify-center gap-1.5 text-center text-xs">
               <ShieldCheck className="size-4 text-emerald-600" /> Tudo é processado neste aparelho. Nada é enviado.
             </p>
@@ -574,7 +551,7 @@ export default function HomePage() {
                   <Button variant="outline" onClick={() => exportar('csv')} disabled={!visao.length}>
                     <FileText /> .csv
                   </Button>
-                  <QrDialog gerar={gerarExport} nomeArquivo={nomeExport} disabled={!visao.length} />
+                  <QrDialog gerar={gerarExport} disabled={!visao.length} />
                 </>
               )}
             </div>
@@ -601,7 +578,7 @@ export default function HomePage() {
               resumo={`${formatarNumero(visao.length)} ${modo === 'agrupado' ? 'grupos' : 'linhas'} · ${formatarNumero(totalQtd)} unidades`}
             />
 
-            {celular ? <ListaMobile table={table} opcoes={opcoes} internas={internas} /> : <DataTable table={table} opcoes={opcoes} internas={internas} />}
+            {celular ? <ListaMobile table={table} opcoes={opcoes} internas={internas} /> : <DataTable table={table} internas={internas} />}
 
             <Creditos className="pt-8 pb-2" />
 
@@ -635,7 +612,6 @@ export default function HomePage() {
                   </Popover>
                   <QrDialog
                     gerar={gerarExport}
-                    nomeArquivo={nomeExport}
                     disabled={!visao.length}
                     trigger={<BotaoBarra icone={<QrCode />} rotulo="QR Code" disabled={!visao.length} />}
                   />

@@ -1,6 +1,6 @@
 import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from 'lz-string'
 import type { DadosExportacao } from './exporters'
-import { comprimir, descomprimir } from './transfer'
+import { comprimir, descomprimir } from './compressao'
 
 /**
  * Limites da URL no QR Code.

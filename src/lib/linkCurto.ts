@@ -1,4 +1,5 @@
 import type { DadosExportacao } from './exporters'
+import { deBase64Url, paraBase64Url } from './compressao'
 import { desempacotar, empacotar } from './qr'
 
 /**
@@ -14,15 +15,6 @@ import { desempacotar, empacotar } from './qr'
 export const SERVICO = 'https://ntfy.sh'
 export const VALIDADE_HORAS = 3
 
-const b64url = (b: Uint8Array) => {
-  let s = ''
-  for (const x of b) s += String.fromCharCode(x)
-  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-}
-const deB64url = (s: string) => {
-  const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4))
-  return Uint8Array.from(b, (c) => c.charCodeAt(0))
-}
 const aleatorio = (n: number) => crypto.getRandomValues(new Uint8Array(n))
 
 /** Chave (32 bytes) + IV (12 bytes) num só texto, para o link. */
@@ -31,11 +23,11 @@ export async function cifrar(texto: string): Promise<{ cifrado: Uint8Array; segr
   const iv = aleatorio(12)
   const k = await crypto.subtle.importKey('raw', chave, 'AES-GCM', false, ['encrypt'])
   const c = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(texto))
-  return { cifrado: new Uint8Array(c), segredo: b64url(new Uint8Array([...chave, ...iv])) }
+  return { cifrado: new Uint8Array(c), segredo: paraBase64Url(new Uint8Array([...chave, ...iv])) }
 }
 
 export async function decifrar(cifrado: Uint8Array, segredo: string): Promise<string> {
-  const s = deB64url(segredo)
+  const s = deBase64Url(segredo)
   if (s.length !== 44) throw new Error('Chave inválida no link.')
   const k = await crypto.subtle.importKey('raw', s.slice(0, 32), 'AES-GCM', false, ['decrypt'])
   try {
@@ -50,7 +42,7 @@ export async function decifrar(cifrado: Uint8Array, segredo: string): Promise<st
 export async function enviar(d: DadosExportacao): Promise<{ id: string; segredo: string; expira: Date }> {
   const { cifrado, segredo } = await cifrar(await empacotar(d))
   // tópico aleatório e descartável: ninguém consegue adivinhar nem assinar
-  const topico = 'qt-' + b64url(aleatorio(15))
+  const topico = 'qt-' + paraBase64Url(aleatorio(15))
   let r: Response
   try {
     // parâmetros na URL em vez de cabeçalhos próprios: menos atrito com CORS
@@ -61,9 +53,9 @@ export async function enviar(d: DadosExportacao): Promise<{ id: string; segredo:
       credentials: 'omit',
     })
   } catch {
-    throw new Error('Sem conexão com o serviço do link curto. Use o QR único ou a sequência.')
+    throw new Error('Sem conexão com o serviço do link curto. Use o QR único.')
   }
-  if (!r.ok) throw new Error(`O serviço do link curto recusou o envio (HTTP ${r.status}). Use o QR único ou a sequência.`)
+  if (!r.ok) throw new Error(`O serviço do link curto recusou o envio (HTTP ${r.status}). Use o QR único.`)
   const j = (await r.json()) as { attachment?: { url?: string; expires?: number } }
   const url = j.attachment?.url ?? ''
   const id = url.split('/file/')[1]
