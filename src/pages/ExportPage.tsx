@@ -1,29 +1,55 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { XCircle } from 'lucide-react'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { PaginaMovel } from '@/components/PaginaMovel'
 import { ResultadoDownload } from '@/components/ResultadoDownload'
 import type { DadosExportacao } from '@/lib/exporters'
-import { decodificarPayload, lerParametrosHash } from '@/lib/qr'
+import { decodificarPayload, desempacotar, lerParametrosHash } from '@/lib/qr'
 
-/** Rota #/export?f=xlsx&d=<lz-string>: aberta pelo QR Code (link único) no celular. */
+type Resultado = { ok: true; nome: string; dados: DadosExportacao } | { ok: false; erro: string } | null
+
+const nomePadrao = () => {
+  const d = new Date()
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `quicktable-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`
+}
+
+/**
+ * Aberta pelo QR Code (link único) no celular.
+ *  #/e?f=x|c&z=<dados>          formato compacto (colunar + deflate)
+ *  #/export?f=xlsx|csv&d=<...>  formato antigo (lz-string), mantido para links já gerados
+ */
 export default function ExportPage({ hash }: { hash: string }) {
   const params = useMemo(() => lerParametrosHash(hash), [hash])
-  const formato = params.f === 'csv' ? 'csv' : 'xlsx'
-  const resultado = useMemo(() => {
-    try {
-      if (!params.d) throw new Error('Link sem dados. Gere um novo QR Code no computador.')
-      const p = decodificarPayload(params.d)
-      return { ok: true as const, nome: p.n || 'consolidado', dados: { cabecalhos: p.c, linhas: p.l } as DadosExportacao }
-    } catch (e) {
-      return { ok: false as const, erro: e instanceof Error ? e.message : String(e) }
+  const formato = params.f === 'csv' || params.f === 'c' ? 'csv' : 'xlsx'
+  const [resultado, setResultado] = useState<Resultado>(null)
+
+  useEffect(() => {
+    let vivo = true
+    const ler = async (): Promise<Resultado> => {
+      try {
+        if (params.z) return { ok: true, nome: nomePadrao(), dados: await desempacotar(params.z) }
+        if (params.d) {
+          const p = decodificarPayload(params.d)
+          return { ok: true, nome: p.n || 'consolidado', dados: { cabecalhos: p.c, linhas: p.l } }
+        }
+        throw new Error('Link sem dados. Gere um novo QR Code no computador.')
+      } catch (e) {
+        return { ok: false, erro: e instanceof Error ? e.message : String(e) }
+      }
+    }
+    ler().then((r) => vivo && setResultado(r))
+    return () => {
+      vivo = false
     }
   }, [params])
 
   // tira os dados da barra de endereço depois de lidos
   useEffect(() => {
-    if (params.d) history.replaceState(null, '', `${location.pathname}#/export?f=${formato}`)
-  }, [params.d, formato])
+    if (resultado && (params.d || params.z)) history.replaceState(null, '', `${location.pathname}#/export?f=${formato}`)
+  }, [resultado, params.d, params.z, formato])
+
+  if (!resultado) return <PaginaMovel><p className="text-muted-foreground p-6 text-center text-sm">Lendo os dados…</p></PaginaMovel>
 
   return (
     <PaginaMovel>

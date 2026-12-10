@@ -27,7 +27,7 @@ O quickTable é isso.
 
 **✅ Confere os números.** Quando o relatório traz uma linha de total, o app compara com a soma que ele mesmo calculou e mostra **total confere**, ou avisa se algo não bate. Quantidades ilegíveis não somem em silêncio: elas geram aviso.
 
-**🎛️ Um painel só para personalizar a visão.** Agrupamentos (com ordem), filtros por valor com busca e contagem, e quais colunas aparecem: tudo no mesmo lugar, que no computador abre na lateral e no celular sobe de baixo, como num app. A exportação segue exatamente as colunas que estão na tela.
+**🎛️ Um painel só para personalizar a visão.** Atalhos de agrupamento ("Por medicamento", "Medicamento por unidade"…), interruptores para escolher e ordenar os campos, filtros por valor com busca e contagem, e quais colunas aparecem, tanto na tabela de grupos quanto nas saídas que aparecem ao expandir cada grupo. Tudo no mesmo lugar, que no computador abre na lateral e no celular sobe de baixo, como num app. A exportação segue exatamente as colunas que estão na tela.
 
 <p align="center"><img src="docs/painel.png" width="720" alt="Painel de personalização com filtros por valor" /></p>
 
@@ -35,7 +35,7 @@ O quickTable é isso.
 
 **📤 Exporta em .xlsx ou .csv**, respeitando as colunas visíveis, o filtro, a busca e a ordenação que estão na tela.
 
-**📱 Manda para o celular por QR Code, de qualquer tamanho.** Quando a planilha é pequena, os dados vão compactados dentro do próprio link: escaneou, baixou. Quando é grande demais para um QR só, o app mostra uma **sequência animada de QR Codes**. O celular abre o receptor, aponta a câmera para a tela e vai juntando os quadros, em qualquer ordem, até completar. Os que faltarem aparecem de novo na próxima volta, e uma verificação no final garante que nada chegou corrompido. Testei com 1.500 linhas: 24 quadros, uns 5 segundos.
+**📱 Manda para o celular por QR Code, de qualquer tamanho.** Quando a planilha é pequena, os dados vão compactados dentro do próprio link: escaneou, baixou. O link guarda os dados por coluna, com dicionário para valores repetidos e compressão `deflate`, o que deixa o QR uns 45% menor; se ainda assim não couber, o app manda só as colunas essenciais. Quando é grande demais para um QR só, o app mostra uma **sequência animada de QR Codes**. O celular abre o receptor, aponta a câmera para a tela e vai juntando os quadros, em qualquer ordem, até completar. Os que faltarem aparecem de novo na próxima volta, e uma verificação no final garante que nada chegou corrompido. Testei com 1.500 linhas: 24 quadros, uns 5 segundos.
 
 <p align="center"><img src="docs/qrcode.png" width="420" alt="QR Code para baixar no celular" /> <img src="docs/celular.png" width="220" alt="Página de download no celular" /></p>
 <p align="center"><img src="docs/qr-sequencia.png" width="520" alt="Sequência animada de QR Codes para planilhas grandes" /></p>

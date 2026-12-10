@@ -4,16 +4,15 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { BadgeValidade, type Linha, type OpcoesColunas } from './columns'
-import { valorChave } from '@/lib/consolidate'
+import { type ColunaInterna, type Linha, type OpcoesColunas } from './columns'
+import { cn } from '@/lib/utils'
 import { formatarNumero } from '@/lib/normalize'
-import { isAgrupada, rotuloChave, type RegistroAdaptado } from '@/lib/types'
+import { isAgrupada, type RegistroAdaptado } from '@/lib/types'
 
 const MAX_DETALHE = 200
 
-/** Linha de detalhe: as saídas individuais que compõem a soma do grupo. */
-function Detalhe({ subRows, opcoes }: { subRows: RegistroAdaptado[]; opcoes: OpcoesColunas }) {
-  const dims = opcoes.dimensoes.filter((d) => !opcoes.chaves.includes(d))
+/** Linha de detalhe: as saídas individuais que compõem a soma do grupo, com as colunas escolhidas. */
+function Detalhe({ subRows, internas }: { subRows: RegistroAdaptado[]; internas: ColunaInterna[] }) {
   return (
     <div className="bg-muted/40 rounded-md border p-2">
       <p className="text-muted-foreground mb-1 px-2 text-xs">
@@ -23,30 +22,20 @@ function Detalhe({ subRows, opcoes }: { subRows: RegistroAdaptado[]; opcoes: Opc
       <Table className="text-xs">
         <TableHeader>
           <TableRow>
-            {opcoes.temCodigo && <TableHead>Código</TableHead>}
-            <TableHead>Nome</TableHead>
-            <TableHead className="text-right">Qtd.</TableHead>
-            {opcoes.temLote && <TableHead>Lote</TableHead>}
-            {opcoes.temValidade && <TableHead>Validade</TableHead>}
-            {dims.map((d) => (
-              <TableHead key={d}>{rotuloChave(d)}</TableHead>
+            {internas.map((c) => (
+              <TableHead key={c.id} className={cn(c.direita && 'text-right')}>
+                {c.rotulo}
+              </TableHead>
             ))}
           </TableRow>
         </TableHeader>
         <TableBody>
           {subRows.slice(0, MAX_DETALHE).map((r) => (
             <TableRow key={r.id}>
-              {opcoes.temCodigo && <TableCell>{r.codigo}</TableCell>}
-              <TableCell>{r.nome}</TableCell>
-              <TableCell className="text-right tabular-nums">{formatarNumero(r.quantidade)}</TableCell>
-              {opcoes.temLote && <TableCell>{r.lote || '—'}</TableCell>}
-              {opcoes.temValidade && (
-                <TableCell>
-                  <BadgeValidade validade={r.validade} />
+              {internas.map((c) => (
+                <TableCell key={c.id} className={cn(c.direita && 'text-right')}>
+                  {c.render(r)}
                 </TableCell>
-              )}
-              {dims.map((d) => (
-                <TableCell key={d}>{valorChave(r, d)}</TableCell>
               ))}
             </TableRow>
           ))}
@@ -56,7 +45,7 @@ function Detalhe({ subRows, opcoes }: { subRows: RegistroAdaptado[]; opcoes: Opc
   )
 }
 
-export function DataTable({ table, opcoes }: { table: TTable<Linha>; opcoes: OpcoesColunas }) {
+export function DataTable({ table, internas }: { table: TTable<Linha>; opcoes: OpcoesColunas; internas: ColunaInterna[] }) {
   const linhas = table.getRowModel().rows
   const nCols = table.getVisibleLeafColumns().length
   const { pageIndex, pageSize } = table.getState().pagination
@@ -89,7 +78,7 @@ export function DataTable({ table, opcoes }: { table: TTable<Linha>; opcoes: Opc
                   {row.getIsExpanded() && isAgrupada(row.original) && (
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={nCols} className="p-2 whitespace-normal">
-                        <Detalhe subRows={row.original.subRows} opcoes={opcoes} />
+                        <Detalhe subRows={row.original.subRows} internas={internas} />
                       </TableCell>
                     </TableRow>
                   )}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { ArrowLeft, ArrowRight, Copy, ExternalLink, Film, Link2, Pause, Play, QrCode, Smartphone } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { DadosExportacao } from '@/lib/exporters'
 import { formatarNumero } from '@/lib/normalize'
-import { avaliarTamanho, codificarPayload, montarUrlExport, urlBase } from '@/lib/qr'
+import { avaliarTamanho, empacotar, montarUrlCompacta, urlBase } from '@/lib/qr'
 import { gerarQuadros } from '@/lib/transfer'
 import { cn } from '@/lib/utils'
 
@@ -29,17 +29,37 @@ const DENSIDADES = { leve: 450, media: 700, densa: 1000 } as const
 export function QrDialog({ gerar, nomeArquivo, disabled, trigger }: Props) {
   const [aberto, setAberto] = useState(false)
   const [formato, setFormato] = useState<'xlsx' | 'csv'>('xlsx')
-  const [compacto, setCompacto] = useState(false)
+  // null = automático: usa todas as colunas se couber num QR só; senão, só as essenciais
+  const [compacto, setCompacto] = useState<boolean | null>(null)
   const [escolha, setEscolha] = useState<Modo | null>(null)
+  const [res, setRes] = useState<{ url: string; dados: DadosExportacao; compacto: boolean } | null>(null)
 
-  const dados = useMemo(() => (aberto ? gerar(compacto) : null), [aberto, gerar, compacto])
-  const url = useMemo(
-    () => (dados ? montarUrlExport(urlBase(), codificarPayload(dados, nomeArquivo), formato) : ''),
-    [dados, nomeArquivo, formato],
-  )
-  const cabeEmUm = avaliarTamanho(url) === 'ok'
+  useEffect(() => {
+    if (!aberto) return
+    let vivo = true
+    const montar = async (c: boolean) => {
+      const d = gerar(c)
+      return { dados: d, compacto: c, url: montarUrlCompacta(urlBase(), await empacotar(d), formato) }
+    }
+    ;(async () => {
+      let r = await montar(compacto ?? false)
+      if (compacto === null && avaliarTamanho(r.url) !== 'ok') {
+        const menor = await montar(true)
+        // só troca se assim couber num QR só; se não couber de jeito nenhum, a sequência leva tudo
+        if (avaliarTamanho(menor.url) === 'ok') r = menor
+      }
+      if (vivo) setRes(r)
+    })()
+    return () => {
+      vivo = false
+    }
+  }, [aberto, gerar, compacto, formato])
+
+  const dados = res?.dados ?? null
+  const url = res?.url ?? ''
+  const cabeEmUm = !!res && avaliarTamanho(url) === 'ok'
   // automático: link quando cabe com folga; senão, sequência
-  const modo: Modo = escolha ?? (cabeEmUm ? 'link' : 'sequencia')
+  const modo: Modo = escolha ?? (cabeEmUm || !res ? 'link' : 'sequencia')
   const local = /^(localhost|127\.|192\.168\.|10\.)/.test(window.location.hostname)
 
   return (
@@ -47,7 +67,11 @@ export function QrDialog({ gerar, nomeArquivo, disabled, trigger }: Props) {
       open={aberto}
       onOpenChange={(v) => {
         setAberto(v)
-        if (!v) setEscolha(null)
+        if (!v) {
+          setEscolha(null)
+          setRes(null)
+          setCompacto(null)
+        }
       }}
     >
       <DialogTrigger asChild>
@@ -98,8 +122,9 @@ export function QrDialog({ gerar, nomeArquivo, disabled, trigger }: Props) {
             </SelectContent>
           </Select>
           <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={compacto} onCheckedChange={(v) => setCompacto(v === true)} />
+            <Checkbox checked={res?.compacto ?? false} onCheckedChange={(v) => setCompacto(v === true)} />
             Só colunas essenciais
+            {compacto === null && res?.compacto && <span className="text-muted-foreground text-xs">(automático, para caber)</span>}
           </label>
         </div>
 
@@ -123,6 +148,7 @@ export function QrDialog({ gerar, nomeArquivo, disabled, trigger }: Props) {
 function QrLink({ url, cabeEmUm, onSequencia }: { url: string; cabeEmUm: boolean; onSequencia: () => void }) {
   const [copiado, setCopiado] = useState(false)
   const nivel = avaliarTamanho(url)
+  if (!url) return <p className="text-muted-foreground py-10 text-center text-sm">Preparando…</p>
   if (nivel === 'excedido')
     return (
       <div className="bg-muted/50 space-y-3 rounded-xl border p-4 text-sm">

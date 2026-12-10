@@ -64,3 +64,22 @@ describe('exportarColunas', () => {
     expect(exportarColunas(cols, 2, true).cabecalhos).toEqual(['Qtd', 'Nome'])
   })
 })
+
+describe('link compacto (v2)', () => {
+  it('ida e volta preserva os dados e fica bem menor que o v1', async () => {
+    const { empacotar, desempacotar, codificarPayload } = await import('./qr')
+    const unidades = ['UBS Centro', 'UBS Norte', 'UBS Sul']
+    const d = {
+      cabecalhos: ['Código', 'Nome', 'Unidade', 'Qtd'],
+      linhas: Array.from({ length: 60 }, (_, i) => [String(1000 + (i % 8)), `Medicamento ${i % 8}`, unidades[i % 3], i * 7]),
+    }
+    const z = await empacotar(d)
+    expect(await desempacotar(z)).toEqual(d)
+    expect(z.length).toBeLessThan(codificarPayload(d, 'x').length * 0.7)
+  })
+  it('recusa dados truncados', async () => {
+    const { empacotar, desempacotar } = await import('./qr')
+    const z = await empacotar({ cabecalhos: ['a'], linhas: Array.from({ length: 50 }, (_, i) => [`v${i}`]) })
+    await expect(desempacotar(z.slice(0, z.length / 2))).rejects.toThrow()
+  })
+})

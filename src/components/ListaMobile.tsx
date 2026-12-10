@@ -3,7 +3,7 @@ import { ArrowDownUp, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-reac
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { BadgeValidade, type Linha, type OpcoesColunas } from './columns'
+import { BadgeValidade, type ColunaInterna, type Linha, type OpcoesColunas } from './columns'
 import { valorChave } from '@/lib/consolidate'
 import { formatarNumero } from '@/lib/normalize'
 import { CHAVE, isAgrupada, rotuloChave, type LinhaAgrupadaDinamica, type RegistroAdaptado } from '@/lib/types'
@@ -27,25 +27,34 @@ function titulos(g: LinhaAgrupadaDinamica, ve: Ve) {
   }
 }
 
-function LinhaDetalhe({ r, opcoes }: { r: RegistroAdaptado; opcoes: OpcoesColunas }) {
-  const dims = opcoes.dimensoes.filter((d) => !opcoes.chaves.includes(d) && d !== CHAVE.arquivo)
+function LinhaDetalhe({ r, internas }: { r: RegistroAdaptado; internas: ColunaInterna[] }) {
+  const tem = (id: string) => internas.some((c) => c.id === id)
+  const extras = internas.filter((c) => !['nome', 'quantidade', 'validade'].includes(c.id))
   return (
     <li className="flex items-start justify-between gap-3 py-2">
       <div className="min-w-0 text-xs">
-        <p className="text-foreground truncate font-medium">{r.nome || r.codigo}</p>
-        <p className="text-muted-foreground truncate">
-          {[r.lote && `Lote ${r.lote}`, ...dims.map((d) => valorChave(r, d))].filter(Boolean).join(' · ')}
-        </p>
+        {tem('nome') && <p className="text-foreground truncate font-medium">{r.nome || r.codigo}</p>}
+        {extras.length > 0 && (
+          <p className="text-muted-foreground flex flex-wrap gap-x-1.5">
+            {extras.map((c, i) => (
+              <span key={c.id}>
+                {i > 0 && '· '}
+                {c.id === 'lote' ? 'Lote ' : c.id === 'codigo' ? 'Cód. ' : ''}
+                {c.render(r)}
+              </span>
+            ))}
+          </p>
+        )}
       </div>
       <div className="flex shrink-0 flex-col items-end gap-0.5">
-        <span className="text-sm font-semibold tabular-nums">{formatarNumero(r.quantidade)}</span>
-        {r.validade && <BadgeValidade validade={r.validade} />}
+        {tem('quantidade') && <span className="text-sm font-semibold tabular-nums">{formatarNumero(r.quantidade)}</span>}
+        {tem('validade') && r.validade && <BadgeValidade validade={r.validade} />}
       </div>
     </li>
   )
 }
 
-function CartaoGrupo({ g, aberto, alternar, opcoes, ve }: { g: LinhaAgrupadaDinamica; aberto: boolean; alternar: () => void; opcoes: OpcoesColunas; ve: Ve }) {
+function CartaoGrupo({ g, aberto, alternar, opcoes, ve, internas }: { g: LinhaAgrupadaDinamica; aberto: boolean; alternar: () => void; opcoes: OpcoesColunas; ve: Ve; internas: ColunaInterna[] }) {
   const { titulo, sub } = titulos(g, ve)
   const lotes = ve('lotes') ? g.lotesResumo : []
   const numericas = opcoes.numericas.filter((c) => ve(`t:${c}`))
@@ -84,7 +93,7 @@ function CartaoGrupo({ g, aberto, alternar, opcoes, ve }: { g: LinhaAgrupadaDina
           )}
           <ul className="divide-y">
             {g.subRows.slice(0, MAX_DETALHE).map((r) => (
-              <LinhaDetalhe key={r.id} r={r} opcoes={opcoes} />
+              <LinhaDetalhe key={r.id} r={r} internas={internas} />
             ))}
           </ul>
           {g.subRows.length > MAX_DETALHE && (
@@ -116,7 +125,7 @@ function CartaoRegistro({ r, opcoes, ve }: { r: RegistroAdaptado; opcoes: Opcoes
 }
 
 /** No celular a tabela vira uma lista de cartões, com ordenação por seletor (não há cabeçalho para tocar). */
-export function ListaMobile({ table, opcoes }: { table: TTable<Linha>; opcoes: OpcoesColunas }) {
+export function ListaMobile({ table, opcoes, internas }: { table: TTable<Linha>; opcoes: OpcoesColunas; internas: ColunaInterna[] }) {
   const linhas = table.getRowModel().rows
   const visib = table.getState().columnVisibility
   const ve: Ve = (id) => visib[id] !== false
@@ -164,7 +173,7 @@ export function ListaMobile({ table, opcoes }: { table: TTable<Linha>; opcoes: O
         <ul className="space-y-2">
           {linhas.map((row) =>
             isAgrupada(row.original) ? (
-              <CartaoGrupo key={row.id} g={row.original} aberto={row.getIsExpanded()} alternar={() => row.toggleExpanded()} opcoes={opcoes} ve={ve} />
+              <CartaoGrupo key={row.id} g={row.original} aberto={row.getIsExpanded()} alternar={() => row.toggleExpanded()} opcoes={opcoes} ve={ve} internas={internas} />
             ) : (
               <CartaoRegistro key={row.id} r={row.original} opcoes={opcoes} ve={ve} />
             ),

@@ -11,14 +11,14 @@ import {
   type SortingState,
   type VisibilityState,
 } from '@tanstack/react-table'
-import { AlertTriangle, CheckCircle2, Columns3, Download, Filter, Layers, Moon, Plus, QrCode, Settings2, SlidersHorizontal, Sun, FileSpreadsheet, ShieldCheck, Trash2, FileText, Loader2, Search, Sheet, Upload, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Columns3, Download, Filter, Layers, Moon, Plus, QrCode, Settings2, Sparkles, SlidersHorizontal, Sun, FileSpreadsheet, ShieldCheck, Trash2, FileText, Loader2, Search, Sheet, Upload, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
-import { buscaGlobal, colunasAgrupadas, colunasDetalhadas, type Linha, type OpcoesColunas } from '@/components/columns'
+import { buscaGlobal, colunasAgrupadas, colunasDetalhadas, colunasInternas, type Linha, type OpcoesColunas } from '@/components/columns'
 import { FiltrosAtivos } from '@/components/Controles'
 import { PainelVisao, type AbaPainel } from '@/components/PainelVisao'
 import { DataTable } from '@/components/DataTable'
@@ -27,6 +27,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useCelular } from '@/hooks/useMediaQuery'
 import { cn } from '@/lib/utils'
 import { MappingDialog } from '@/components/MappingDialog'
+import { Creditos, REPO } from '@/components/Creditos'
 import { QrDialog } from '@/components/QrDialog'
 import { canonicoDimensao, ehSomavel } from '@/lib/inference'
 import { consolidar, filtrarRegistros, type FiltrosDimensao } from '@/lib/consolidate'
@@ -167,6 +168,16 @@ export default function HomePage() {
     () => (modo === 'agrupado' ? colunasAgrupadas(opcoes) : colunasDetalhadas(opcoes)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [modo, chaves, dimensoes, numericas, temCodigo, temLote, temValidade],
+  )
+
+  // colunas das saídas dentro de cada grupo: mesma escolha do modo Detalhado
+  const todasInternas = useMemo(
+    () => colunasInternas(opcoes),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dimensoes, numericas, temCodigo, temLote, temValidade],
+  )
+  const internas = todasInternas.filter(
+    (c) => visibilidade.detalhado[c.id] !== false && !(c.id.startsWith('d:') && chaves.includes(c.id.slice(2))),
   )
 
   // ordenação padrão coerente com o modo
@@ -379,9 +390,17 @@ export default function HomePage() {
 
       <main className={cn(CONTAINER, 'flex-1 space-y-4 py-4', !vazio && 'pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-8')}>
         {vazio ? (
-          <section className="mx-auto flex max-w-2xl flex-col gap-6 pt-4 md:pt-12">
-            <div className="space-y-2 text-center">
-              <h2 className="text-2xl font-semibold tracking-tight text-balance md:text-3xl">
+          <section className="mx-auto flex max-w-2xl flex-col gap-7 pt-6 md:pt-14">
+            <div className="space-y-3 text-center">
+              <a
+                href={REPO}
+                target="_blank"
+                rel="noreferrer"
+                className="bg-card text-muted-foreground hover:text-foreground mx-auto inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs shadow-xs transition-colors"
+              >
+                <span className="size-1.5 rounded-full bg-emerald-500" /> Open source · grátis · sem cadastro
+              </a>
+              <h2 className="text-3xl font-semibold tracking-tight text-balance md:text-4xl">
                 Consolide relatórios de saída em segundos
               </h2>
               <p className="text-muted-foreground text-balance">
@@ -413,6 +432,23 @@ export default function HomePage() {
             <p className="text-muted-foreground flex items-center justify-center gap-1.5 text-center text-xs">
               <ShieldCheck className="size-4 text-emerald-600" /> Tudo é processado neste aparelho. Nada é enviado.
             </p>
+            <div className="grid gap-3 pt-2 sm:grid-cols-3">
+              {[
+                [Sparkles, 'Entende o relatório', 'Acha o cabeçalho e o papel de cada coluna sozinho.'],
+                [Layers, 'Consolida e confere', 'Soma por medicamento, lote ou unidade e bate com o total.'],
+                [QrCode, 'Leva para o celular', 'Exporta em .xlsx ou .csv, ou baixa no celular por QR Code.'],
+              ].map(([Icone, t, d]) => {
+                const I = Icone as typeof Sparkles
+                return (
+                  <div key={t as string} className="bg-card/60 space-y-1.5 rounded-xl border p-4">
+                    <I className="text-muted-foreground size-4" />
+                    <p className="text-sm font-medium">{t as string}</p>
+                    <p className="text-muted-foreground text-xs leading-relaxed">{d as string}</p>
+                  </div>
+                )
+              })}
+            </div>
+            <Creditos className="border-t pt-6 pb-4" />
           </section>
         ) : (
           <>
@@ -559,9 +595,15 @@ export default function HomePage() {
               filtros={filtros}
               onFiltros={setFiltros}
               table={table}
+              internas={todasInternas}
+              visInterna={visibilidade.detalhado}
+              onVisInterna={(v) => setVisibilidade((x) => ({ ...x, detalhado: v }))}
+              resumo={`${formatarNumero(visao.length)} ${modo === 'agrupado' ? 'grupos' : 'linhas'} · ${formatarNumero(totalQtd)} unidades`}
             />
 
-            {celular ? <ListaMobile table={table} opcoes={opcoes} /> : <DataTable table={table} opcoes={opcoes} />}
+            {celular ? <ListaMobile table={table} opcoes={opcoes} internas={internas} /> : <DataTable table={table} opcoes={opcoes} internas={internas} />}
+
+            <Creditos className="pt-8 pb-2" />
 
             {/* Barra de ações inferior, estilo app nativo */}
             {celular && (
