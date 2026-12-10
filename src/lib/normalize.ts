@@ -78,8 +78,6 @@ export function parseNumero(v: unknown, decimal: ',' | '.' = ','): number | null
   return negativo ? -n : n
 }
 
-export const ehNumerico = (v: unknown, decimal: ',' | '.' = ',') => parseNumero(v, decimal) !== null
-
 const RE_DATA = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/
 const RE_MES_ANO = /^(\d{1,2})[/.-](\d{4})$/
 const RE_ISO = /^(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?$/

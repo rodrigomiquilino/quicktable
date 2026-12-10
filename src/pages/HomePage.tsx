@@ -551,7 +551,7 @@ export default function HomePage() {
                   <Button variant="outline" onClick={() => exportar('csv')} disabled={!visao.length}>
                     <FileText /> .csv
                   </Button>
-                  <QrDialog gerar={gerarExport} nomeArquivo={nomeExport} disabled={!visao.length} />
+                  <QrDialog gerar={gerarExport} disabled={!visao.length} />
                 </>
               )}
             </div>
@@ -578,7 +578,7 @@ export default function HomePage() {
               resumo={`${formatarNumero(visao.length)} ${modo === 'agrupado' ? 'grupos' : 'linhas'} · ${formatarNumero(totalQtd)} unidades`}
             />
 
-            {celular ? <ListaMobile table={table} opcoes={opcoes} internas={internas} /> : <DataTable table={table} opcoes={opcoes} internas={internas} />}
+            {celular ? <ListaMobile table={table} opcoes={opcoes} internas={internas} /> : <DataTable table={table} internas={internas} />}
 
             <Creditos className="pt-8 pb-2" />
 
@@ -612,7 +612,6 @@ export default function HomePage() {
                   </Popover>
                   <QrDialog
                     gerar={gerarExport}
-                    nomeArquivo={nomeExport}
                     disabled={!visao.length}
                     trigger={<BotaoBarra icone={<QrCode />} rotulo="QR Code" disabled={!visao.length} />}
                   />

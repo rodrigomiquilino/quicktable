@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Sheet } from 'lucide-react'
 
-/** Moldura das páginas abertas no celular (#/export e #/receber). */
+/** Moldura das páginas abertas no celular (link do QR Code). */
 export function PaginaMovel({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-svh pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">

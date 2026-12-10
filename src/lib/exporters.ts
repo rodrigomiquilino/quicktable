@@ -1,58 +1,8 @@
-import * as XLSX from 'xlsx'
-import { rotuloChave, isAgrupada, type LinhaTabela, type RegistroAdaptado } from './types'
-import { valorChave } from './consolidate'
 
 export type Valor = string | number
 export interface DadosExportacao {
   cabecalhos: string[]
   linhas: Valor[][]
-}
-
-export interface ConfigVisao {
-  modo: 'agrupado' | 'detalhado'
-  chaves: string[]
-  dimensoes: string[]
-  numericas: string[]
-  temCodigo: boolean
-  temLote: boolean
-  temValidade: boolean
-}
-
-/** Monta a tabela exportável a partir das linhas da visão atual (já filtradas e ordenadas). */
-export function montarExportacao(linhas: LinhaTabela[], cfg: ConfigVisao, compacto = false): DadosExportacao {
-  if (cfg.modo === 'agrupado') {
-    const cab = [...cfg.chaves.map(rotuloChave), 'Quantidade total', 'Movimentos']
-    if (!compacto && cfg.temLote) cab.push('Lotes')
-    if (!compacto && cfg.temValidade) cab.push('Validades')
-    if (!compacto) cab.push(...cfg.numericas.map((c) => `Total ${c}`))
-    const out = linhas.filter(isAgrupada).map((g) => {
-      const l: Valor[] = [...cfg.chaves.map((k) => g.valoresAgrupamento[k]), g.quantidadeTotal, g.totalMovimentos]
-      if (!compacto && cfg.temLote) l.push(g.lotesResumo.join(', '))
-      if (!compacto && cfg.temValidade) l.push(g.validadesResumo.join(', '))
-      if (!compacto) l.push(...cfg.numericas.map((c) => g.totaisSecundarios[c] ?? 0))
-      return l
-    })
-    return { cabecalhos: cab, linhas: out }
-  }
-  const regs = linhas.filter((l): l is RegistroAdaptado => !isAgrupada(l))
-  const dims = compacto ? [] : cfg.dimensoes
-  const cab = [
-    ...(cfg.temCodigo ? ['Código'] : []),
-    'Nome / Medicamento',
-    'Quantidade',
-    ...(cfg.temLote ? ['Lote'] : []),
-    ...(cfg.temValidade ? ['Validade'] : []),
-    ...dims.map(rotuloChave),
-  ]
-  const out = regs.map((r) => [
-    ...(cfg.temCodigo ? [r.codigo] : []),
-    r.nome,
-    r.quantidade,
-    ...(cfg.temLote ? [r.lote] : []),
-    ...(cfg.temValidade ? [r.validade] : []),
-    ...dims.map((d) => valorChave(r, d)),
-  ])
-  return { cabecalhos: cab, linhas: out }
 }
 
 const escaparCsv = (v: Valor, sep: string) => {
@@ -66,7 +16,9 @@ export function gerarCsv(d: DadosExportacao, sep = ';'): string {
   return '﻿' + linhas.join('\r\n')
 }
 
-export function gerarXlsx(d: DadosExportacao, nomeAba = 'Consolidado'): ArrayBuffer {
+/** A biblioteca de .xlsx só é baixada quando alguém exporta (deixa a abertura do app bem mais leve). */
+export async function gerarXlsx(d: DadosExportacao, nomeAba = 'Consolidado'): Promise<ArrayBuffer> {
+  const XLSX = await import('xlsx')
   const ws = XLSX.utils.aoa_to_sheet([d.cabecalhos, ...d.linhas])
   ws['!cols'] = d.cabecalhos.map((c, i) => ({
     wch: Math.min(60, Math.max(c.length, ...d.linhas.slice(0, 500).map((l) => String(l[i] ?? '').length)) + 2),
@@ -77,7 +29,7 @@ export function gerarXlsx(d: DadosExportacao, nomeAba = 'Consolidado'): ArrayBuf
   return XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer
 }
 
-export function baixarBlob(blob: Blob, nome: string) {
+function baixarBlob(blob: Blob, nome: string) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
@@ -89,12 +41,12 @@ export function baixarBlob(blob: Blob, nome: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
-export function baixar(d: DadosExportacao, formato: 'xlsx' | 'csv', nomeBase: string) {
+export async function baixar(d: DadosExportacao, formato: 'xlsx' | 'csv', nomeBase: string) {
   const nome = `${nomeBase}.${formato}`
   if (formato === 'csv') baixarBlob(new Blob([gerarCsv(d)], { type: 'text/csv;charset=utf-8' }), nome)
   else
     baixarBlob(
-      new Blob([gerarXlsx(d)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+      new Blob([await gerarXlsx(d)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
       nome,
     )
 }
